@@ -1,4 +1,4 @@
-![Static Badge Lines](<https://img.shields.io/badge/Coverage_(Lines)-98.76_Percent-green>) ![Static Badge Branches](<https://img.shields.io/badge/Coverage_(Branches)-95.23_Percent-green>) ![Static Badge Functions](<https://img.shields.io/badge/Coverage_(Functions)-99.32_Percent-green>)
+![Static Badge Lines](<https://img.shields.io/badge/Coverage_(Lines)-98.76_Percent-green>) ![Static Badge Branches](<https://img.shields.io/badge/Coverage_(Branches)-95.25_Percent-green>) ![Static Badge Functions](<https://img.shields.io/badge/Coverage_(Functions)-99.32_Percent-green>)
 
 ![Static Badge Version](https://img.shields.io/badge/Version-0.5.16-blue) ![Static Badge License](https://img.shields.io/badge/License-Apache_2.0-purple)
 
@@ -156,8 +156,6 @@ Gilroy, S. P. (2017-Present). DataTracker3. [Repo (GPL-3)](https://github.com/mi
 @tanstack/highlight (1.2.0). Copyright TanStack -- MIT Licensed: [Repo](https://github.com/TanStack/highlight.git) 
  
 @tanstack/markdown (1.0.0). Copyright n/a -- MIT Licensed: [Repo](https://github.com/TanStack/markdown.git) 
- 
-@tanstack/react-hotkeys (0.10.0). Copyright Tanner Linsley -- MIT Licensed: [Repo](https://github.com/TanStack/hotkeys.git) 
  
 @tanstack/react-query (5.104.5). Copyright tannerlinsley -- MIT Licensed: [Repo](https://github.com/TanStack/query.git) 
  

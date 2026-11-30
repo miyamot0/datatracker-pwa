@@ -34,10 +34,6 @@ vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }) => <a>{children}</a>,
 }));
 
-vi.mock('@tanstack/react-hotkeys', () => ({
-  useHotkey: vi.fn(),
-}));
-
 vi.mock('@/components/ui/back-button', () => ({
   default: () => null,
 }));

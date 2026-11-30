@@ -49,9 +49,8 @@ describe('ToolTipWrapper', () => {
   });
 });
 
-const { mockGo, mockHotkey } = vi.hoisted(() => ({
+const { mockGo } = vi.hoisted(() => ({
   mockGo: vi.fn(),
-  mockHotkey: vi.fn(),
 }));
 
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
@@ -59,16 +58,20 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
   useRouter: () => ({ history: { go: mockGo } }),
 }));
 
-vi.mock('@tanstack/react-hotkeys', () => ({
-  useHotkey: (...args: unknown[]) => mockHotkey(...args),
-}));
-
 import BackButton from '../back-button';
+
+function dispatchKeydown(key: string, target: EventTarget = document.body) {
+  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+  const windowListener = vi.fn();
+  window.addEventListener('keydown', windowListener);
+  target.dispatchEvent(event);
+  window.removeEventListener('keydown', windowListener);
+  return { event, windowListener };
+}
 
 describe('BackButton', () => {
   beforeEach(() => {
     mockGo.mockReset();
-    mockHotkey.mockReset();
   });
 
   it('shows the default label and navigates back on click', async () => {
@@ -84,24 +87,79 @@ describe('BackButton', () => {
     await expect.element(page.getByRole('button', { name: 'Return' })).toBeVisible();
   });
 
-  it('registers an Escape hotkey that navigates back', async () => {
+  it('navigates back on Escape and cancels the browser event', async () => {
     await render(<BackButton />);
-    expect(mockHotkey).toHaveBeenCalledWith('Escape', expect.any(Function), expect.any(Object));
-    const handler = mockHotkey.mock.calls[0][1] as () => void;
-    handler();
+
+    const { event, windowListener } = dispatchKeydown('Escape');
+
+    expect(mockGo).toHaveBeenCalledWith(-1);
+    expect(event.defaultPrevented).toBe(true);
+    expect(windowListener).not.toHaveBeenCalled();
+  });
+
+  it('handles Escape while an editable field has focus', async () => {
+    await render(
+      <>
+        <BackButton />
+        <textarea aria-label="Notes" />
+      </>,
+    );
+
+    const textarea = document.querySelector('textarea');
+    expect(textarea).not.toBeNull();
+    textarea?.focus();
+
+    dispatchKeydown('Escape', textarea ?? document.body);
+
+    expect(document.activeElement).toBe(textarea);
     expect(mockGo).toHaveBeenCalledWith(-1);
   });
 
-  it('does not navigate from the hotkey when Silence is set', async () => {
+  it('does not navigate from Escape when Silence is set, but still cancels the event', async () => {
     await render(<BackButton Silence />);
-    const handler = mockHotkey.mock.calls[0][1] as () => void;
-    handler();
+
+    const { event, windowListener } = dispatchKeydown('Escape');
+
     expect(mockGo).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(true);
+    expect(windowListener).not.toHaveBeenCalled();
   });
 
   it('still navigates from the click when Silence is set', async () => {
     await render(<BackButton Silence />);
     await page.getByRole('button', { name: 'Back' }).click();
     expect(mockGo).toHaveBeenCalledWith(-1);
+  });
+
+  it('uses only the most recently registered Escape handler', async () => {
+    await render(
+      <>
+        <BackButton />
+        <BackButton Silence />
+      </>,
+    );
+
+    dispatchKeydown('Escape');
+
+    expect(mockGo).not.toHaveBeenCalled();
+  });
+
+  it('removes its Escape listener when unmounted', async () => {
+    const view = await render(<BackButton />);
+    view.unmount();
+
+    const { event } = dispatchKeydown('Escape');
+
+    expect(mockGo).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  it('does not respond to other keys', async () => {
+    await render(<BackButton />);
+
+    const { event } = dispatchKeydown('Enter');
+
+    expect(mockGo).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(false);
   });
 });

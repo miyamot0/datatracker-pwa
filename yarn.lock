@@ -2403,13 +2403,6 @@
   resolved "https://registry.yarnpkg.com/@tanstack/history/-/history-1.162.5.tgz#967cb42b2e33fb1a45cb6d17a561c9223567a0f3"
   integrity sha512-w1+YvwmTkwt5n8yUqEH3IWZ9DsmorCZW/EQ3KYHnqEgIkOZpH54NvW6/Epq3Dzb8H0ifIeYX8PExvrNLIH5FIA==
 
-"@tanstack/hotkeys@0.8.0":
-  version "0.8.0"
-  resolved "https://registry.yarnpkg.com/@tanstack/hotkeys/-/hotkeys-0.8.0.tgz#68a0a4bce4be339594765da65a0eb7c2feb2c8d1"
-  integrity sha512-vqH7X9nb0MTJ/O08++dB5bP9jgj4+BIPOUu/U+6myG86lDsirZSVSobpq5UQpE7nBuk62i8eIYeOhd+OMl/UrA==
-  dependencies:
-    "@tanstack/store" "^0.11.0"
-
 "@tanstack/markdown@^1.0.0":
   version "1.0.0"
   resolved "https://registry.yarnpkg.com/@tanstack/markdown/-/markdown-1.0.0.tgz#da57a7efa134c1b6bf589cc64600887bffc93d3a"
@@ -2419,14 +2412,6 @@
   version "5.104.5"
   resolved "https://registry.yarnpkg.com/@tanstack/query-core/-/query-core-5.104.5.tgz#251e241c537fb065ae188d0332e62cf413db863c"
   integrity sha512-Q94gI8Opd+CbdVNOdj8ZCyV8WqLYitrDq1t96Xc8WZT6lY0r5iRnJLXYDxMex7EEf2v+mXvn4FcjaBKSxXZQ9A==
-
-"@tanstack/react-hotkeys@^0.10.0":
-  version "0.10.0"
-  resolved "https://registry.yarnpkg.com/@tanstack/react-hotkeys/-/react-hotkeys-0.10.0.tgz#6e542914ed550649934f2b6fce56c4de635388b8"
-  integrity sha512-GwOSndI5j3qBVYTmgP1mYyRTnlxb2MS17cwGlsavSxMQPSnmDf+m3LzMIpRMs+3zzQMjg3cYhHsFYizYlFI2tw==
-  dependencies:
-    "@tanstack/hotkeys" "0.8.0"
-    "@tanstack/react-store" "^0.11.0"
 
 "@tanstack/react-query@^5.90.21":
   version "5.104.5"
@@ -2445,7 +2430,7 @@
     "@tanstack/router-core" "1.171.39"
     isbot "^5.1.22"
 
-"@tanstack/react-store@^0.11.0", "@tanstack/react-store@^0.11.2":
+"@tanstack/react-store@^0.11.2":
   version "0.11.2"
   resolved "https://registry.yarnpkg.com/@tanstack/react-store/-/react-store-0.11.2.tgz#14f81f98f43b04c34e76d348de3fe8488b3c3939"
   integrity sha512-oj5O5DmiMWE+ih+SioX2ayC1kbK7d3fpLx0B75fPJr9nY3zU+hoW010yr64qXsY/9fyiLVE2bn5mGNV3owm8RQ==
@@ -2513,7 +2498,7 @@
     pathe "^2.0.3"
     tinyglobby "^0.2.17"
 
-"@tanstack/store@0.11.2", "@tanstack/store@^0.11.0":
+"@tanstack/store@0.11.2":
   version "0.11.2"
   resolved "https://registry.yarnpkg.com/@tanstack/store/-/store-0.11.2.tgz#cea02e554a483c7334a64a3ca2c0e4b703ba8531"
   integrity sha512-sJ4mjol8uQsHV0gOJzzjwXfh2Fwm+Sz0+8deqiTm4jGbMdjzNSW+xZCFm0kUa870uhd8yi+DpKnZb5Kc4apa0Q==
