@@ -9,7 +9,7 @@ import 'sonner/dist/styles.css';
 
 import { initializeSharedArrayBufferSupport } from '@/lib/shared-buffer.ts';
 
-if (import.meta.env.VITE_MODE !== 'island' && import.meta.env.PROD) {
+if (import.meta.env.VITE_MODE !== 'island' && import.meta.env.VITE_DESKTOP_PILOT !== 'true' && import.meta.env.PROD) {
   import('./config/pwa-registration').then(({ init }) => {
     init();
   });

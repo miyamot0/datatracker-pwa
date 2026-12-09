@@ -40,11 +40,13 @@ const islandPlugins: PluginOption[] = [
   deleteUnnecessaryPlugin,
 ];
 
-const cspOrigins = [
+const isDesktopPilot = process.env.VITE_DESKTOP_PILOT === 'true';
+const hostedCspOrigins = [
   'https://datatracker.smallnstats.com',
   'https://datatracker-testing.smallnstats.com',
   'https://datatracker-experimental.smallnstats.com',
 ];
+const cspOrigins = isDesktopPilot ? ["'self'"] : hostedCspOrigins;
 
 const basePlugins: PluginOption[] = [
   tanstackRouter({
@@ -62,7 +64,7 @@ const basePlugins: PluginOption[] = [
     policy: {
       'default-src': [...cspOrigins],
       'script-src': [...cspOrigins],
-      'script-src-elem': [...cspOrigins, "'strict-dynamic'"],
+      'script-src-elem': isDesktopPilot ? cspOrigins : [...cspOrigins, "'strict-dynamic'"],
       'script-src-attr': ["'none'"],
       'style-src': [...cspOrigins, "'unsafe-hashes'"],
       'style-src-elem': [...cspOrigins, "'unsafe-inline'"],
@@ -82,7 +84,7 @@ const basePlugins: PluginOption[] = [
     },
   }),
   VitePWA({
-    disable: process.env.NODE_ENV !== 'production',
+    disable: isDesktopPilot || process.env.NODE_ENV !== 'production',
     registerType: 'autoUpdate',
     showMaximumFileSizeToCacheInBytesWarning: false,
     devOptions: {
