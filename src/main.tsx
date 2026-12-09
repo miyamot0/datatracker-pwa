@@ -8,6 +8,11 @@ import 'virtual:docs-highlight.css';
 import 'sonner/dist/styles.css';
 
 import { initializeSharedArrayBufferSupport } from '@/lib/shared-buffer.ts';
+import { installDesktopExternalLinks } from '@/lib/desktop-external-links';
+
+if (import.meta.env.VITE_DESKTOP_PILOT === 'true') {
+  installDesktopExternalLinks();
+}
 
 if (import.meta.env.VITE_MODE !== 'island' && import.meta.env.VITE_DESKTOP_PILOT !== 'true' && import.meta.env.PROD) {
   import('./config/pwa-registration').then(({ init }) => {

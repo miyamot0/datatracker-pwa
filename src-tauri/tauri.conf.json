@@ -4,7 +4,7 @@
   "version": "0.5.16",
   "identifier": "com.smallnstats.datatracker.desktop",
   "build": {
-    "beforeDevCommand": "yarn dev --host 127.0.0.1 --port 1420 --strictPort",
+    "beforeDevCommand": "cross-env VITE_DESKTOP_PILOT=true yarn dev --host 127.0.0.1 --port 1420 --strictPort",
     "devUrl": "http://127.0.0.1:1420",
     "beforeBuildCommand": "yarn build:desktop:frontend",
     "frontendDist": "../dist"
@@ -12,6 +12,7 @@
   "app": {
     "windows": [
       {
+        "create": false,
         "title": "DataTracker Desktop",
         "width": 1200,
         "height": 800
