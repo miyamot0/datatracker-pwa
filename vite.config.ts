@@ -41,7 +41,7 @@ const islandPlugins: PluginOption[] = [
 ];
 
 //const isDesktopPilot = process.env.VITE_DESKTOP_PILOT === 'true';
-const isDesktopPilot = false;
+const isDesktopPilot = true;
 
 const hostedCspOrigins = [
   'https://datatracker.smallnstats.com',
