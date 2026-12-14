@@ -91,7 +91,6 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@microsoft/winappcli": "0.8.0",
     "@playwright/test": "^1.58.2",
     "@tailwindcss/vite": "^4.3.3",
     "@tanstack/router-plugin": "^1.168.48",
@@ -126,6 +125,9 @@
     "vite-plugin-singlefile": "^2.3.0",
     "vitest": "^5.0.5",
     "vitest-browser-react": "^2.3.0"
+  },
+  "optionalDependencies": {
+    "@microsoft/winappcli": "0.8.0"
   },
   "findUnusedExports": {
     "include": [
