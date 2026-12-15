@@ -64,6 +64,7 @@ vi.mock('@/components/ui/select', async (importOriginal) => {
       <div>
         <div data-testid="schedule-value">{String(value)}</div>
         <button onClick={() => onValueChange('End on Timer #1')}>Set Fixed Schedule</button>
+        <button onClick={() => onValueChange('End on Primary Timer')}>Set Total Schedule</button>
         <button onClick={() => onValueChange('Score by Special')}>Set Special Schedule</button>
         <button onClick={() => onValueChange('Unknown Value')}>Set Unknown Schedule</button>
         {children}
@@ -223,6 +224,12 @@ describe('VisualsResultsPage', () => {
       expect(lastFigureProps().ScheduleOption).toBe('Score by Special');
     });
 
+    it('passes Total through to the figure after changing timers', async () => {
+      renderPage({ TimerMapping: { value: 'End on Timer #1', label: 'Score Timer #1 Time' } });
+      await page.getByRole('button', { name: 'Set Total Schedule' }).click();
+      expect(lastFigureProps().ScheduleOption).toBe('End on Primary Timer');
+    });
+
     it('ignores a value that matches neither option list', async () => {
       renderPage();
 
@@ -234,13 +241,13 @@ describe('VisualsResultsPage', () => {
     it('requests scoring options only when includeScoringInSchedule is set', async () => {
       renderPage();
       await expect.element(page.getByTestId('schedule-value')).toBeInTheDocument();
-      expect(mockFilteredSessionScoringOptions).toHaveBeenCalledWith(expect.anything(), expect.anything(), true, true);
+      expect(mockFilteredSessionScoringOptions).toHaveBeenCalledWith(expect.anything(), expect.anything(), false, true, true);
     });
 
     it('omits scoring options from the timer list when includeScoringInSchedule is not set', async () => {
       renderPage({ config: { ...config, includeScoringInSchedule: false } });
       await expect.element(page.getByTestId('schedule-value')).toBeInTheDocument();
-      expect(mockFilteredSessionScoringOptions).toHaveBeenCalledWith(expect.anything(), expect.anything(), true, false);
+      expect(mockFilteredSessionScoringOptions).toHaveBeenCalledWith(expect.anything(), expect.anything(), false, false, true);
     });
   });
 

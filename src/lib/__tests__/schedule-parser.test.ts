@@ -4,6 +4,8 @@
   combineAndSortKeyPresses,
   sumDurationSpecialKeyStateAware,
   sumDurationScoringKeyStateAware,
+  countSessionFrequencyKey,
+  summarizeSessionDurationKey,
 } from '../schedule-parser';
 import { SavedSessionResult } from '@/lib/dtos/session-results';
 import { KeySetInstance } from '@/types/keyset/core';
@@ -41,6 +43,44 @@ describe('walkSessionFrequencyKey', () => {
     TimerTwo: 0,
     TimerThree: 0,
   };
+
+  it('counts total-session frequency events at the boundaries, but not outside them', () => {
+    const start = new Date(baseSessionSettings.SessionStart).getTime();
+    const events = [-1, 0, 600, 601].map((seconds) => ({
+      KeyName: 'TestKey',
+      KeyCode: 1,
+      KeyDescription: 'Test Frequency Key',
+      KeyScheduleRecording: 'Primary' as const,
+      TimePressed: new Date(start + seconds * 1000),
+      TimeIntoSession: seconds,
+      KeyType: 'Frequency' as const,
+    }));
+    expect(countSessionFrequencyKey({ ...baseSessionSettings, FrequencyKeyPresses: events }, 'TestKey')).toBe(2);
+  });
+
+  it('measures total duration and bouts across session boundaries and an open final bout', () => {
+    const start = new Date(baseSessionSettings.SessionStart).getTime();
+    const events = [-10, 10, 20, 30, 590].map((seconds) => ({
+      KeyName: 'TestKey',
+      KeyCode: 1,
+      KeyDescription: 'Test Duration Key',
+      KeyScheduleRecording: 'Primary' as const,
+      TimePressed: new Date(start + seconds * 1000),
+      TimeIntoSession: seconds,
+      KeyType: 'Duration' as const,
+    }));
+    expect(summarizeSessionDurationKey({ ...baseSessionSettings, DurationKeyPresses: events }, 'TestKey'))
+      .toEqual({ Value: 30, Bouts: 3 });
+  });
+
+  it('reports invalid event timestamps instead of silently scoring them', () => {
+    const event = {
+      KeyName: 'TestKey', KeyCode: 1, KeyDescription: 'Test', KeyScheduleRecording: 'Primary' as const,
+      TimePressed: new Date('invalid'), TimeIntoSession: 0, KeyType: 'Frequency' as const,
+    };
+    expect(() => countSessionFrequencyKey({ ...baseSessionSettings, FrequencyKeyPresses: [event] }, 'TestKey'))
+      .toThrow('invalid event timestamp');
+  });
 
   it('should handle odd number of schedule changes by processing from last change to session end', () => {
     const sessionWithOddSchedule: SavedSessionResult = {

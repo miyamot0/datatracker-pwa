@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { ReactNode } from 'react';
 import { DEFAULT_APPLICATION_SETTINGS } from '@/types/settings/application-settings';
 import { Route as RouteModule } from '@/routes/session/$group/$individual/$evaluation/proportion';
+import { Route as RateRouteModule } from '@/routes/session/$group/$individual/$evaluation/rate';
 
 const { useLoaderDataMock, visualsSpy, keyboardQueryOptionsMock, sessionOutcomesQueryOptionsMock, conditionQueryOptionsMock } =
   vi.hoisted(() => ({
@@ -79,6 +80,13 @@ vi.mock('@/components/pages/visualize-outcomes/proportion/results-proportion-vis
   },
 }));
 
+vi.mock('@/components/pages/visualize-outcomes/rate/results-rate-visuals-page', () => ({
+  default: (props: Record<string, unknown>) => {
+    visualsSpy(props);
+    return <div data-testid="visuals" />;
+  },
+}));
+
 type Route = {
   options: {
     beforeLoad: (args: unknown) => Record<string, unknown>;
@@ -89,6 +97,7 @@ type Route = {
 };
 
 const Route = RouteModule as unknown as Route;
+const RateRoute = RateRouteModule as unknown as Route;
 
 const KEY = (code: string, description: string) => ({ KeyCode: code, KeyDescription: description });
 
@@ -231,6 +240,30 @@ describe('session proportion route', () => {
   });
 
   describe('component', () => {
+    describe.each([
+      ['Rate', RateRoute],
+      ['Duration', Route],
+    ])('%s figure timer preferences', (scope, figureRoute) => {
+      it.each([
+        [undefined, 'End on Timer #1'],
+        ['End on Primary Timer', 'End on Primary Timer'],
+        ['End on Timer #1', 'End on Timer #1'],
+        ['End on Timer #2', 'End on Timer #1'],
+      ])('resolves %s to %s', async (saved, expected) => {
+        if (saved) {
+          localStorage.setItem(`G_I_E_${scope}`, JSON.stringify({ KeyDescription: [], Schedule: saved }));
+        }
+        useLoaderDataMock.mockReturnValue({
+          ...loaderDataFrom([[], [makeSession()], []]),
+          Settings: { ...DEFAULT_APPLICATION_SETTINGS, TimerTwoDisplay: 'hide' },
+        });
+
+        render(<figureRoute.options.component />);
+        await screen.findByTestId('visuals');
+        expect(lastVisualsProps().TimerMapping.value).toBe(expected);
+      });
+    });
+
     it('shows the loading fallback while the loader data is pending', () => {
       useLoaderDataMock.mockReturnValue({
         ...loaderDataFrom([[], [], []]),
@@ -392,7 +425,7 @@ describe('session proportion route', () => {
       expect(props.ShowKeys.find((k: any) => k.KeyDescription === 'Dur 1').Visible).toBe(false);
     });
 
-    it('falls back to the first scoring option when the stored schedule is unavailable', async () => {
+    it('falls back to Timer #1 when the stored schedule is unavailable', async () => {
       localStorage.setItem(
         'G_I_E_Duration',
         JSON.stringify({ KeyDescription: [], Schedule: 'End on Timer #3-not-real' }),
@@ -404,7 +437,15 @@ describe('session proportion route', () => {
 
       const props = lastVisualsProps();
       expect(props.TimerMapping).toBeDefined();
-      expect(props.TimerMapping).toEqual(expect.objectContaining({ value: expect.any(String) }));
+      expect(props.TimerMapping.value).toBe('End on Timer #1');
+    });
+
+    it('restores a saved Total timer selection', async () => {
+      localStorage.setItem('G_I_E_Duration', JSON.stringify({ KeyDescription: [], Schedule: 'End on Primary Timer' }));
+      useLoaderDataMock.mockReturnValue(loaderDataFrom([[], [makeSession()], []]));
+      render(<Route.options.component />);
+      await screen.findByTestId('visuals');
+      expect(lastVisualsProps().TimerMapping.value).toBe('End on Primary Timer');
     });
 
     it('passes the application settings through to the visuals page', async () => {

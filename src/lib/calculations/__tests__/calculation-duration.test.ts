@@ -5,14 +5,16 @@ import type { KeySet } from '@/types/keyset/core';
 import type { SessionProcessingOptions } from '../../../types/calculation';
 
 vi.mock('@/lib/schedule-parser', () => ({
+  summarizeSessionDurationKey: vi.fn(),
   walkSessionDurationKeyStateAware: vi.fn(),
   sumDurationScoringKeyStateAware: vi.fn().mockReturnValue(120),
   sumDurationSpecialKeyStateAware: vi.fn().mockReturnValue(90),
 }));
 
-import { walkSessionDurationKeyStateAware } from '@/lib/schedule-parser';
+import { summarizeSessionDurationKey, walkSessionDurationKeyStateAware } from '@/lib/schedule-parser';
 
 const mockWalk = vi.mocked(walkSessionDurationKeyStateAware);
+const mockTotal = vi.mocked(summarizeSessionDurationKey);
 
 // -- Factories ----------------------------------------------------------------
 
@@ -69,6 +71,7 @@ function walkReturn(value: number, bouts = 2) {
 describe('processDurationKeys', () => {
   beforeEach(() => {
     mockWalk.mockReset();
+    mockTotal.mockReset();
   });
 
   // -- Empty keys -------------------------------------------------------------
@@ -103,13 +106,14 @@ describe('processDurationKeys', () => {
 
   // -- Total timer type -------------------------------------------------------
 
-  it('walks Primary schedule for Total timer type', () => {
+  it('measures the whole session for Total timer type', () => {
     const keyset = makeKeyset({
       DurationKeys: [{ KeyName: 'KeyA', KeyDescription: 'Key A', KeyCode: 1 }],
     });
-    mockWalk.mockReturnValueOnce(walkReturn(60));
-
-    processsDurationAndExpect(makeResult(), keyset, makeOptions('Total'), 'Primary');
+    mockTotal.mockReturnValueOnce({ Value: 60, Bouts: 2 });
+    expect(processDurationKeys(makeResult(), keyset, makeOptions('Total'))[0].rawValue).toBe(60);
+    expect(mockTotal).toHaveBeenCalledWith(expect.anything(), 'KeyA');
+    expect(mockWalk).not.toHaveBeenCalled();
   });
 
   // -- Specific timer types ---------------------------------------------------
@@ -197,7 +201,7 @@ describe('processDurationKeys', () => {
       outputFormat: 'raw',
     };
 
-    mockWalk.mockReturnValueOnce(walkReturn(50)); // 50s / 200s = 25%
+    mockTotal.mockReturnValueOnce({ Value: 50, Bouts: 1 }); // 50s / 200s = 25%
 
     const results = processDurationKeys(result, keyset, options);
     expect(results[0].percentage).toBe(25);
@@ -221,7 +225,7 @@ describe('processDurationKeys', () => {
       outputFormat: 'raw',
     };
 
-    mockWalk.mockReturnValueOnce(walkReturn(50));
+    mockTotal.mockReturnValueOnce({ Value: 50, Bouts: 1 });
 
     const results = processDurationKeys(result, keyset, options);
     expect(results[0].percentage).toBeUndefined();

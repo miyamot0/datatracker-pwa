@@ -5,14 +5,16 @@ import type { KeySet } from '@/types/keyset/core';
 import type { SessionProcessingOptions } from '../../../types/calculation';
 
 vi.mock('@/lib/schedule-parser', () => ({
+  countSessionFrequencyKey: vi.fn(),
   walkSessionFrequencyKey: vi.fn(),
   sumDurationScoringKeyStateAware: vi.fn().mockReturnValue(120),
   sumDurationSpecialKeyStateAware: vi.fn().mockReturnValue(90),
 }));
 
-import { walkSessionFrequencyKey } from '@/lib/schedule-parser';
+import { countSessionFrequencyKey, walkSessionFrequencyKey } from '@/lib/schedule-parser';
 
 const mockWalk = vi.mocked(walkSessionFrequencyKey);
+const mockCount = vi.mocked(countSessionFrequencyKey);
 
 // ── Factories ────────────────────────────────────────────────────────────────
 
@@ -69,6 +71,7 @@ function walkReturn(value: number, keyName = 'Key', schedule = 'Primary') {
 describe('processFrequencyKeys', () => {
   beforeEach(() => {
     mockWalk.mockReset();
+    mockCount.mockReset();
   });
 
   // ── Empty keys ─────────────────────────────────────────────────────────────
@@ -81,47 +84,17 @@ describe('processFrequencyKeys', () => {
 
   // ── Total timer type ───────────────────────────────────────────────────────
 
-  it('sums Primary + Secondary + Tertiary counts for Total timer type', () => {
+  it('counts whole-session events for Total timer type', () => {
     const keyset = makeKeyset({
       FrequencyKeys: [{ KeyName: 'KeyA', KeyDescription: 'Key A', KeyCode: 1 }],
     });
-    mockWalk
-      .mockReturnValueOnce(walkReturn(3, 'KeyA', 'Primary'))
-      .mockReturnValueOnce(walkReturn(2, 'KeyA', 'Secondary'))
-      .mockReturnValueOnce(walkReturn(1, 'KeyA', 'Tertiary'));
+    mockCount.mockReturnValueOnce(6);
 
     const results = processFrequencyKeys(makeResult(), keyset, makeOptions('Total'));
     expect(results).toHaveLength(1);
     expect(results[0].rawValue).toBe(6);
-  });
-
-  it('calls walk for Primary, Secondary, and Tertiary schedules for Total', () => {
-    const keyset = makeKeyset({
-      FrequencyKeys: [{ KeyName: 'KeyA', KeyDescription: 'Key A', KeyCode: 1 }],
-    });
-    mockWalk.mockReturnValue(walkReturn(0));
-
-    processFrequencyKeys(makeResult(), keyset, makeOptions('Total'));
-
-    expect(mockWalk).toHaveBeenCalledTimes(3);
-    expect(mockWalk).toHaveBeenNthCalledWith(
-      1,
-      expect.anything(),
-      'Primary',
-      expect.objectContaining({ KeyName: 'KeyA' }),
-    );
-    expect(mockWalk).toHaveBeenNthCalledWith(
-      2,
-      expect.anything(),
-      'Secondary',
-      expect.objectContaining({ KeyName: 'KeyA' }),
-    );
-    expect(mockWalk).toHaveBeenNthCalledWith(
-      3,
-      expect.anything(),
-      'Tertiary',
-      expect.objectContaining({ KeyName: 'KeyA' }),
-    );
+    expect(mockCount).toHaveBeenCalledWith(expect.anything(), 'KeyA');
+    expect(mockWalk).not.toHaveBeenCalled();
   });
 
   // ── Specific timer types ───────────────────────────────────────────────────
@@ -219,7 +192,7 @@ describe('processFrequencyKeys', () => {
       outputFormat: 'raw',
     };
 
-    mockWalk.mockReturnValueOnce(walkReturn(10)).mockReturnValueOnce(walkReturn(0)).mockReturnValueOnce(walkReturn(0));
+    mockCount.mockReturnValueOnce(10);
 
     const results = processFrequencyKeys(result, keyset, options);
     expect(results[0].rate).toBe(5); // 10 events / 2 minutes
@@ -227,7 +200,7 @@ describe('processFrequencyKeys', () => {
 
   it('does not set rate property when includeRates is false', () => {
     const keyset = makeKeyset({ FrequencyKeys: [{ KeyName: 'KeyA', KeyDescription: 'Key A', KeyCode: 1 }] });
-    mockWalk.mockReturnValueOnce(walkReturn(10)).mockReturnValueOnce(walkReturn(0)).mockReturnValueOnce(walkReturn(0));
+    mockCount.mockReturnValueOnce(10);
 
     const results = processFrequencyKeys(makeResult(), keyset, makeOptions('Total'));
     expect(results[0].rate).toBeUndefined();
@@ -243,7 +216,7 @@ describe('processFrequencyKeys', () => {
       outputFormat: 'raw',
     };
 
-    mockWalk.mockReturnValueOnce(walkReturn(10)).mockReturnValueOnce(walkReturn(0)).mockReturnValueOnce(walkReturn(0));
+    mockCount.mockReturnValueOnce(10);
 
     const results = processFrequencyKeys(result, keyset, options);
     expect(results[0].rate).toBeUndefined();

@@ -1,5 +1,5 @@
 import { SavedSessionResult } from '@/lib/dtos/session-results';
-import { walkSessionFrequencyKey } from '@/lib/schedule-parser';
+import { countSessionFrequencyKey, walkSessionFrequencyKey } from '@/lib/schedule-parser';
 import { KeySet } from '@/types/keyset/core';
 import { getUnifiedTimerMinutes, getTimerSchedule } from './calculation-helpers';
 import { SessionProcessingOptions, ProcessedKeyResult } from '../../types/calculation';
@@ -45,37 +45,13 @@ export function processFrequencyKeys(
       rawValue = keyResult.Value;
     } else {
       if (options.timer.timerType === 'Total') {
-        const primary = walkSessionFrequencyKey(result, 'Primary', key);
-        const secondary = walkSessionFrequencyKey(result, 'Secondary', key);
-        const tertiary = walkSessionFrequencyKey(result, 'Tertiary', key);
-        rawValue = primary.Value + secondary.Value + tertiary.Value;
+        rawValue = countSessionFrequencyKey(result, key.KeyName);
       } else {
         const schedule = getTimerSchedule(options.timer.timerType);
         const keyResult = walkSessionFrequencyKey(result, schedule, key);
         rawValue = keyResult.Value;
       }
     }
-
-    /*
-
-    if (options.timer.timerType === 'Total') {
-      const primary = walkSessionFrequencyKey(result, 'Primary', key);
-      const secondary = walkSessionFrequencyKey(result, 'Secondary', key);
-      const tertiary = walkSessionFrequencyKey(result, 'Tertiary', key);
-      rawValue = primary.Value + secondary.Value + tertiary.Value;
-    } else {
-      const schedule = getTimerSchedule(options.timer.timerType);
-
-      const specialKey =
-        typeof options.timer.timerType === 'object' && options.timer.timerType.type === 'Special'
-          ? options.timer.timerType.keyName
-          : undefined;
-
-      const keyResult = walkSessionFrequencyKey(result, schedule, key, specialKey);
-      rawValue = keyResult.Value;
-    }
-
-    */
 
     processed = {
       ...processed,

@@ -1,5 +1,5 @@
 import { SavedSessionResult } from '@/lib/dtos/session-results';
-import { walkSessionDurationKeyStateAware } from '@/lib/schedule-parser';
+import { summarizeSessionDurationKey, walkSessionDurationKeyStateAware } from '@/lib/schedule-parser';
 import { KeySet } from '@/types/keyset/core';
 import { getUnifiedTimerValue, getTimerSchedule } from './calculation-helpers';
 import { SessionProcessingOptions, ProcessedKeyResult } from '../../types/calculation';
@@ -48,7 +48,7 @@ export function processDurationKeys(
       bouts = keyResult.Bouts;
     } else {
       if (options.timer.timerType === 'Total') {
-        const keyResult = walkSessionDurationKeyStateAware(result, 'Primary', key, options.strategy);
+        const keyResult = summarizeSessionDurationKey(result, key.KeyName);
 
         rawValue = keyResult.Value;
         bouts = keyResult.Bouts;

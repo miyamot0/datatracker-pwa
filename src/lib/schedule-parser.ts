@@ -53,6 +53,57 @@ function sumDurationFromToggleEvents(
   return totalDurationSeconds;
 }
 
+function getSessionBounds(result: SavedSessionResult): [number, number] {
+  const start = new Date(result.SessionStart).getTime();
+  const end = new Date(result.SessionEnd).getTime();
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) {
+    throw new Error('Cannot score total session time: invalid session start or end.');
+  }
+  return [start, end];
+}
+
+function getEventTime(time: Date): number {
+  const timestamp = new Date(time).getTime();
+  if (!Number.isFinite(timestamp)) {
+    throw new Error('Cannot score total session time: invalid event timestamp.');
+  }
+  return timestamp;
+}
+
+/** Counts a key's events over the whole recorded session, independently of timer switches. */
+export function countSessionFrequencyKey(result: SavedSessionResult, keyName: string): number {
+  const events = result.FrequencyKeyPresses.filter((event) => event.KeyName === keyName);
+  if (events.length === 0) return 0;
+  const [start, end] = getSessionBounds(result);
+  return events.filter((event) => {
+    const time = getEventTime(event.TimePressed);
+    return time >= start && time <= end;
+  }).length;
+}
+
+/** Measures whole-session active time and bouts without splitting bouts at timer switches. */
+export function summarizeSessionDurationKey(result: SavedSessionResult, keyName: string) {
+  const events = result.DurationKeyPresses.filter((event) => event.KeyName === keyName);
+  if (events.length === 0) return { Value: 0, Bouts: 0 };
+  const [start, end] = getSessionBounds(result);
+  const times = events.map((event) => getEventTime(event.TimePressed)).sort((a, b) => a - b);
+  let active = false;
+  let cursor = start;
+  let bouts = 0;
+  for (const time of times) {
+    if (time < start) {
+      active = !active;
+      continue;
+    }
+    if (time > end) break;
+    if (active && time > cursor) bouts++;
+    active = !active;
+    cursor = time;
+  }
+  if (active && end > cursor) bouts++;
+  return { Value: sumDurationFromToggleEvents(times, start, end), Bouts: bouts };
+}
+
 /**
  * Calculates the total count of key presses for a specific key that occurred during the periods defined by a given schedule key. It iterates through the system key presses to identify the relevant schedule changes and then counts the number of times the specified key was pressed within those periods.
  *

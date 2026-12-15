@@ -19,9 +19,11 @@ The frequency data table provides a summary of the data collected during the **E
 
 ![Image of DataTracker data (Frequency)](docs/evaluation_summary_frequency.webp 'Image of DataTracker data (Frequency)')
 
-Within this table, information is summarized with respect to individual timers. For example, rate for Timer #1 would be reflected as the number of occurrences for a target response while that timer was active divided by the total time that Timer #1 was active. This is useful for comparing the rate of behavior across different conditions or timers within the same session.
+Within this table, information is summarized with respect to individual timers. For example, rate for Timer #1 would be reflected as the number of occurrences for a target response while that timer was active divided by the total time that Timer #1 was active. This is useful for comparing the rate of behavior across different conditions or timers within the same session. Total session time instead includes events throughout the session, regardless of which timer was active.
 
 Additionally, beyond system-level timers (e.g., Timer #1, Timer #2), users can explore the rates and durations of events per Special Duration Keys as well. These are duration keys that function as timers as well, which provide more flexibility in both guiding session as well as quantifying behavior. Options to score available data per these periods are provided in the same dropdown as the systems-level Timers.
+
+In the scoring dropdown, Total follows the enabled numbered timers and precedes special and scoring keys.
 
 #### Duration Data Table
 
@@ -29,9 +31,13 @@ The duration data table provides a summary of the data collected during the **Ev
 
 ![Image of DataTracker data (Duration)](docs/evaluation_summary_duration.webp 'Image of DataTracker data (Duration)')
 
-Within this table, information is summarized with respect to individual timers and timer duration. For example, the proportion of time for Timer #1 would be reflected as the number of seconds for a target response while that timer was active divided by the total time that Timer #1 was active. This is useful for comparing the proportion of time spent engaging in behavior across different conditions or timers within the same session.
+Within this table, information is summarized with respect to individual timers and timer duration. For example, the proportion of time for Timer #1 would be reflected as the number of seconds for a target response while that timer was active divided by the total time that Timer #1 was active. Total session time includes the duration throughout the session, including bouts that span timer changes.
 
 Additionally, beyond system-level timers (e.g., Timer #1, Timer #2), users can explore the rates and durations of events per Special Duration Keys as well. These are duration keys that function as timers as well, which provide more flexibility in both guiding session as well as quantifying behavior. Options to score available data per these periods are provided in the same dropdown as the systems-level Timers.
+
+#### Scoring Figure Data
+
+The rate and proportion figures have a scoring dropdown below the figure. **Score Timer #1 Time** is the default. Select **Score Total Time** to include behavior throughout the session, divided by the recorded total session time. Numbered and special timers instead score behavior during their own active periods. The selection is saved locally for each figure and restored when available; an unavailable saved timer falls back to Timer #1.
 
 ### Exporting Data
 

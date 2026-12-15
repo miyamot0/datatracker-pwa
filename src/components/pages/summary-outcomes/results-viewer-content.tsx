@@ -39,6 +39,7 @@ export default function ResultsViewerContent({
 }: Props) {
   const [role, setRole] = useState<DataCollectorRolesType>('Primary');
   const [schedule, setSchedule] = useState<ScheduleMappingOptionsType | { value: string; label: string }>(TimerMapping);
+  const scoringOptions = filteredSessionScoringOptions(Settings, Keyset, false, true, true);
 
   const filteredResults = Results.sort((a, b) => a.SessionSettings.Session - b.SessionSettings.Session).filter(
     (result) => result.SessionSettings.Role === role,
@@ -82,9 +83,7 @@ export default function ResultsViewerContent({
                 setSchedule(selectedOptionFixed);
               }
 
-              const specialKeyOption = filteredSessionScoringOptions(Settings, Keyset, false, true).find(
-                (option) => option.value === value,
-              );
+              const specialKeyOption = scoringOptions.find((option) => option.value === value);
 
               if (specialKeyOption) {
                 // Note: A special key option
@@ -100,7 +99,7 @@ export default function ResultsViewerContent({
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
-                {filteredSessionScoringOptions(Settings, Keyset, false, true).map((option) => (
+                {scoringOptions.map((option) => (
                   <SelectItem key={option.value} value={option.value.toString()}>
                     {option.label}
                   </SelectItem>

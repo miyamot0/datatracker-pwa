@@ -16,7 +16,7 @@ import { getUniqueSessionConditions } from '@/lib/graphing/session-filters';
 import { SessionTerminationOptionsType } from '@/types/terminations';
 import { ToggleDisplayKey } from '@/types/visuals';
 import { ApplicationSettingsTypes } from '@/types/settings/application-settings';
-import { filteredSessionScoringOptions, ScheduleMappingOptions, ScoringOptionsMapType } from '@/types/schedules';
+import { filteredSessionScoringOptions, ScoringOptionsMapType } from '@/types/schedules';
 import { RESERVED_STYLES_FILE_NAME } from '@/lib/reserved-names';
 import { useConfirmDialog } from '@/components/dialogs/use-confirm-dialog';
 import {
@@ -175,23 +175,16 @@ export function VisualsResultsPage({
   const legendConditionOrder = getUniqueSessionConditions(ResultsFiltered);
   const styleConditions = [...legendConditionOrder, ...Conditions.filter((c) => !legendConditionOrder.includes(c))];
 
+  const scoringOptions = filteredSessionScoringOptions(
+    Settings,
+    DynamicKeySet,
+    false,
+    config.includeScoringInSchedule,
+    true,
+  );
   const onScheduleChange = (value: SessionTerminationOptionsType) => {
-    const selectedOptionFixed = ScheduleMappingOptions.find((option) => option.value === value);
-
-    if (selectedOptionFixed) {
-      dispatch({ type: 'scheduleChanged', schedule: selectedOptionFixed });
-    }
-
-    const specialKeyOption = filteredSessionScoringOptions(Settings, DynamicKeySet, false, true).find(
-      (option) => option.value === value,
-    );
-
-    if (specialKeyOption) {
-      dispatch({
-        type: 'scheduleChanged',
-        schedule: { value: specialKeyOption.value, label: specialKeyOption.label },
-      });
-    }
+    const option = scoringOptions.find((item) => item.value === value);
+    if (option) dispatch({ type: 'scheduleChanged', schedule: option });
   };
 
   const { Figure } = config;
@@ -232,13 +225,11 @@ export function VisualsResultsPage({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    {filteredSessionScoringOptions(Settings, DynamicKeySet, true, config.includeScoringInSchedule).map(
-                      (option) => (
-                        <SelectItem key={option.value} value={option.value as SessionTerminationOptionsType}>
-                          {option.label}
-                        </SelectItem>
-                      ),
-                    )}
+                    {scoringOptions.map((option) => (
+                      <SelectItem key={option.value} value={option.value as SessionTerminationOptionsType}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
                   </SelectGroup>
                 </SelectContent>
               </Select>

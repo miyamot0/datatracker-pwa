@@ -3,6 +3,8 @@ import { PROCESSING_TEMPLATES, processMultipleSessionDataWithKeys } from '../cal
 import type { SavedSessionResult } from '../dtos/session-results';
 import type { KeySet } from '@/types/keyset/core';
 import type { LogicState } from '../logic';
+import type { KeyManageType, KeyTiming } from '@/types/timing';
+import { prepareProportionDataUniversal, prepareRateDataUniversal } from '../graphing/data-preparation';
 
 // --- Shared Fixtures ---
 
@@ -173,6 +175,74 @@ describe('PROCESSING_TEMPLATES', () => {
 // --- processMultipleSessionDataWithKeys ---
 
 describe('processMultipleSessionDataWithKeys', () => {
+  it('scores all session events for Total and restricts numbered and custom timers to their periods', () => {
+    const start = new Date(baseSession.SessionStart).getTime();
+    const event = (name: string, seconds: number, type: KeyManageType['KeyType'], schedule: KeyTiming): KeyManageType => ({
+      KeyName: name,
+      KeyCode: 1,
+      KeyDescription: name,
+      KeyType: type,
+      KeyScheduleRecording: schedule,
+      TimePressed: new Date(start + seconds * 1000),
+      TimeIntoSession: seconds,
+    });
+    const keyset: KeySet = {
+      ...fullKeyset,
+      SpecialDurationKeys: [{ KeyName: 'Custom', KeyDescription: 'Custom', KeyCode: 3 }],
+    };
+    const session: SavedSessionResult = {
+      ...baseSession,
+      Keyset: keyset,
+      SessionEnd: new Date(start + 120_000).toISOString(),
+      TimerMain: 120,
+      TimerOne: 30,
+      TimerTwo: 30,
+      TimerThree: 30,
+      SystemKeyPresses: [
+        event('Primary', 0, 'System', 'Primary'), event('Primary', 30, 'System', 'Primary'),
+        event('Secondary', 30, 'System', 'Secondary'), event('Secondary', 60, 'System', 'Secondary'),
+        event('Tertiary', 60, 'System', 'Tertiary'), event('Tertiary', 90, 'System', 'Tertiary'),
+        event('Custom', 90, 'System', 'Special'), event('Custom', 120, 'System', 'Special'),
+      ],
+      FrequencyKeyPresses: [10, 40, 70, 100].map((time) => event('Aggression', time, 'Frequency', 'Primary')),
+      DurationKeyPresses: [20, 110, 115].map((time) => event('SIB', time, 'Duration', 'Primary')),
+    };
+
+    const [total] = processMultipleSessionDataWithKeys([session], keyset, 'Total', 'CHART_ALL');
+    expect(total.timerDuration).toBe(2);
+    expect(total.frequencyKeys[0]).toMatchObject({ rawValue: 4, rate: 2 });
+    expect(total.derivedKeys[0]).toMatchObject({ rawValue: 4, rate: 2 });
+    expect(total.durationKeys[0]).toMatchObject({ rawValue: 95, bouts: 2 });
+    expect(total.durationKeys[0].percentage).toBeCloseTo(95 / 120 * 100);
+    expect(prepareRateDataUniversal([total]).preparedData[0]['Physical Aggression']).toBe(2);
+    expect(prepareProportionDataUniversal([total]).preparedData[0]['Self-Injurious Behavior'])
+      .toBeCloseTo(95 / 120 * 100);
+
+    const [summary] = processMultipleSessionDataWithKeys([session], keyset, 'Total', 'SPREADSHEET_ALL');
+    expect(summary.frequencyKeys[0]).toMatchObject({ rawValue: 4, rate: 2 });
+    expect(summary.durationKeys[0]).toMatchObject({ rawValue: 95, bouts: 2 });
+    expect(summary.durationKeys[0].percentage).toBeCloseTo(95 / 120 * 100);
+
+    const cases = [
+      ['Timer1', 10],
+      ['Timer2', 30],
+      ['Timer3', 30],
+      [{ type: 'Special', keyName: 'Custom' }, 25],
+    ] as const;
+    for (const [timer, duration] of cases) {
+      const [scored] = processMultipleSessionDataWithKeys([session], keyset, timer, 'CHART_ALL');
+      expect(scored.frequencyKeys[0].rawValue).toBe(1);
+      expect(scored.durationKeys[0].rawValue).toBe(duration);
+      expect(scored.timerDuration).toBe(0.5);
+    }
+
+    const [withoutNumberedTimers] = processMultipleSessionDataWithKeys(
+      [{ ...session, SystemKeyPresses: session.SystemKeyPresses.slice(-2) }], keyset, 'Total', 'CHART_ALL',
+    );
+    expect(withoutNumberedTimers.frequencyKeys[0].rawValue).toBe(4);
+    expect(withoutNumberedTimers.durationKeys[0].rawValue).toBe(95);
+  });
+
   it('returns empty array when given no sessions', () => {
     const results = processMultipleSessionDataWithKeys([], fullKeyset, 'Total');
     expect(results).toHaveLength(0);
