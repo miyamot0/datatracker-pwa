@@ -827,6 +827,7 @@ describe('session-keypress.ts', () => {
     it('retry after an outcome failure saves the outcome again and then continues', async () => {
       const args = makeSessionEndedArgs({
         ApplicationSettings: makeAppSettings({ PostSessionBx: 'AutoAdvance' }),
+        comments: 'Observation note',
       });
       const saveOutcome = args.mutateSessionOutcomes.mutateAsync as ReturnType<typeof vi.fn>;
       saveOutcome.mockRejectedValueOnce(new Error('save error'));
@@ -839,6 +840,8 @@ describe('session-keypress.ts', () => {
       await flushPromises();
 
       expect(saveOutcome).toHaveBeenCalledTimes(2);
+      expect(saveOutcome.mock.calls[0][0].NewOutcome.Comments).toBe('Observation note');
+      expect(saveOutcome.mock.calls[1][0].NewOutcome.Comments).toBe('Observation note');
       expect(args.mutateSettings.mutateAsync).toHaveBeenCalledOnce();
       expect(args.history.go).toHaveBeenCalledWith(-1);
     });
@@ -934,6 +937,7 @@ describe('session-keypress.ts', () => {
       keysPressed: [] as any[],
       history: { go: historyGoSpy } as any,
       conclusionPendingRef: makeRef(false),
+      sessionFinishedRef: makeRef(false),
       requestConclusion: vi.fn(),
       ...overrides,
     });
@@ -1012,6 +1016,23 @@ describe('session-keypress.ts', () => {
         expect(requestMock).toHaveBeenCalledWith('screen');
         expect(wakelockRef.current).toBe(sentinel);
 
+        Object.defineProperty(navigator, 'wakeLock', { value: undefined, writable: true, configurable: true });
+      });
+
+      it('releases a late wake lock when completion is awaiting confirmation', async () => {
+        let resolveRequest!: (sentinel: WakeLockSentinel) => void;
+        const request = vi.fn(() => new Promise<WakeLockSentinel>((resolve) => { resolveRequest = resolve; }));
+        const sentinel = { release: vi.fn().mockResolvedValue(undefined) } as unknown as WakeLockSentinel;
+        const wakelockRef = makeRef<WakeLockSentinel | undefined>(undefined);
+        const sessionFinishedRef = makeRef(false);
+        Object.defineProperty(navigator, 'wakeLock', { value: { request }, writable: true, configurable: true });
+
+        SessionProcessKeypress(makeKeyEvent('Enter'), keypressArgs({ runningState: 'Not Started', wakelockRef, sessionFinishedRef }));
+        sessionFinishedRef.current = true;
+        resolveRequest(sentinel);
+        await flushPromises();
+        expect(sentinel.release).toHaveBeenCalledOnce();
+        expect(wakelockRef.current).toBeUndefined();
         Object.defineProperty(navigator, 'wakeLock', { value: undefined, writable: true, configurable: true });
       });
 

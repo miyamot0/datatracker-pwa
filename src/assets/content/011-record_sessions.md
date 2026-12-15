@@ -15,7 +15,15 @@ The **Session Recorder** page is the main interface for actively collecting data
 
 The session will begin when the data collector presses the 'Enter' key, which activates all the parameters configured in the **Session Designer**. That is, pressing 'Enter' will start the session timer and prepare the interface for data collection. The **Session Recorder** page will then display the current session status, including the active timers and any ongoing behaviors being recorded. Once the session has begun, the data collector can start recording behavior. The session continues until the user chooses to end it early or the termination criteria set in the **Session Designer** are met (e.g., after 300s of total session time).
 
-The session can be terminated via planned criteria or ended early by pressing 'Escape'. The prompt offers **Save Results**, **Discard**, and **Resume**. Saving keeps the data and timer values from the moment Escape was pressed; discarding returns to the overview without saving. Resume, closing the prompt, pressing Escape again, or clicking outside it continues the session. While the prompt is open, Total and the active timer continue, as do any active duration behaviors, but behavior and timer-switch keys are not recorded. If the automatic limit is reached while the prompt is open, choosing Resume or dismissing it saves the automatically completed session; Save Results still uses the earlier Escape-time snapshot.
+The session can be terminated via planned criteria or ended early by pressing 'Escape'. The prompt offers **Save Results**, **Discard**, and **Resume**. Saving keeps the data and timer values from the moment Escape was pressed; discarding returns to the overview without saving. Resume, closing the prompt, pressing Escape again, or clicking outside it continues the session. While the prompt is open, Total and the active timer continue, as do any active duration behaviors, but behavior and timer-switch keys are not recorded. If the automatic limit is reached while the prompt is open, choosing Resume or dismissing it selects the automatically completed session for saving; Save Results still uses the earlier Escape-time snapshot.
+
+In **Application Settings → Notifications → Session Comments**, choose when to add an optional comment before saving:
+
+- **Never** does not show a comment box.
+- **When Ended Early** (the default, including for existing installations) shows a comment box in the early-end prompt.
+- **Always** shows a comment box for early saves and prompts for a comment when a session completes automatically. Select **Save Results** to continue; leaving the comment blank is allowed.
+
+Comments are saved with the selected session result. Discarding a session never saves its comment, and resuming a session clears the draft. If the session completes while the early-end prompt is open, the setting applies to the result chosen: saving the earlier snapshot treats it as an early session, while resuming selects the completed session. With **Always**, a draft carries over to the completed-session prompt; with **When Ended Early**, it is not saved with the completed session.
 
 ### Recording Behavioral Targets
 

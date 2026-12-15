@@ -70,11 +70,12 @@ describe('SettingsTabIO', () => {
       .toBeInTheDocument();
   });
 
-  it('renders three Select triggers', async () => {
+  it('renders three Select triggers without Session Comments', async () => {
     await renderWithTabs();
     await expect.element(page.getByRole('combobox').first()).toBeInTheDocument();
     const triggers = await page.getByRole('combobox').all();
     expect(triggers).toHaveLength(3);
+    await expect.element(page.getByRole('combobox', { name: 'Session Comments' })).not.toBeInTheDocument();
   });
 
   describe('select interactions', () => {
@@ -134,5 +135,6 @@ describe('SettingsTabIO', () => {
       expect(mockSetSettings).toHaveBeenCalledWith(expect.objectContaining({ PostSessionBx: 'AutoAdvance' }));
       expect(mockSaveSettings).toHaveBeenCalled();
     });
+
   });
 });

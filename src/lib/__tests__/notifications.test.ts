@@ -13,6 +13,7 @@ vi.mock('sonner', () => ({
 describe('displayConditionalNotification', () => {
   const defaultSettings: ApplicationSettingsTypes = {
     PostSessionBx: 'AwaitInput',
+    SessionCommentMode: 'ended_early',
     NotificationSettings: 'ShowAll',
     EnableFileDeletion: false,
     EnforceDataFolderName: true,

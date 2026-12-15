@@ -665,6 +665,27 @@ describe('SessionRecorderInterface', () => {
     ));
   });
 
+  it('requires completion confirmation for the fallback result in always mode', async () => {
+    await render(<SessionRecorderInterface {...buildProps({ ApplicationSettings: makeAppSettings({ SessionCommentMode: 'always' }) })} />);
+    const worker = workerInstances[0];
+    mockUseEventListener.mock.calls.at(-1)[1]({ key: 'Escape' });
+    mockSessionProcessKeypress.mock.calls.at(-1)[1].requestConclusion(100);
+    await page.getByRole('textbox', { name: 'Comment (optional)' }).fill('Fallback note');
+    worker.onmessage?.({ data: { type: 'SESSION_END_SNAPSHOT_ERROR' } });
+    const completed = { reason: 'Completed', timers: { total: 10 } };
+    worker.onmessage?.({ data: { type: 'SESSION_ENDED', payload: completed } });
+    await page.getByRole('button', { name: 'Save Results' }).click();
+    await expect.element(page.getByRole('dialog', { name: 'Session Completed' })).toBeVisible();
+    expect(mockHandleWorkerMessage).not.toHaveBeenCalled();
+    await expect.element(page.getByRole('textbox', { name: 'Comment (optional)' })).toHaveValue('Fallback note');
+    await page.getByRole('button', { name: 'Save Results' }).click();
+    expect(mockHandleWorkerMessage).toHaveBeenCalledOnce();
+    expect(mockHandleWorkerMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { type: 'SESSION_ENDED', payload: completed } }),
+      expect.objectContaining({ comments: 'Fallback note' }),
+    );
+  });
+
   it('resumes when the overlay is clicked', async () => {
     await render(<SessionRecorderInterface {...buildProps()} />);
     const worker = workerInstances[0];

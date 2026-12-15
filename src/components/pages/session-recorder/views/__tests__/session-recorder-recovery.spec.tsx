@@ -31,6 +31,7 @@ vi.mock('../ui-counts-frequency', () => ({ default: () => null }));
 vi.mock('../ui-counts-duration', () => ({ default: () => null }));
 
 import SessionRecorderInterface from '../session-recorder-interface';
+import { parseSavedSessionResult } from '@/lib/dtos/session-results';
 
 const keyset = {
   id: 'keyset',
@@ -68,6 +69,7 @@ const props = {
     TimerThreeDisplay: 'hide',
     PostSessionBx: 'AwaitInput',
     NotificationSettings: 'ShowAll',
+    SessionCommentMode: 'ended_early',
   },
 };
 
@@ -158,5 +160,111 @@ describe('real recorder recovery', () => {
     expect(saved.SpecialKeyTimers.S).toBeGreaterThan(0.2);
     expect(saved.SystemKeyPresses.filter((key: any) => key.KeyDescription === 'Start of S')).toHaveLength(1);
     expect(saved.SystemKeyPresses.filter((key: any) => key.KeyDescription === 'End of S')).toHaveLength(1);
+  });
+
+  it('saves an early comment with the selected snapshot', async () => {
+    await render(<SessionRecorderInterface {...props} />);
+    await userEvent.keyboard('{Enter}');
+    await expect.element(page.getByTestId('running-state')).toHaveTextContent('Started');
+    await userEvent.keyboard('{Escape}');
+    await page.getByRole('textbox', { name: 'Comment (optional)' }).fill('Early observation');
+    await page.getByRole('button', { name: 'Save Results' }).click();
+    await vi.waitFor(() => expect(saves).toHaveLength(1));
+    expect(saves[0]).toMatchObject({ EndedEarly: true, Comments: 'Early observation' });
+    expect(parseSavedSessionResult(saves[0])?.Comments).toBe('Early observation');
+  });
+
+  it('never shows or saves a recorder comment in never mode', async () => {
+    await render(<SessionRecorderInterface {...props} ApplicationSettings={{ ...props.ApplicationSettings, SessionCommentMode: 'never' }} />);
+    await userEvent.keyboard('{Enter}');
+    await expect.element(page.getByTestId('running-state')).toHaveTextContent('Started');
+    await userEvent.keyboard('{Escape}');
+    await expect.element(page.getByRole('dialog')).toBeVisible();
+    await expect.element(page.getByRole('textbox', { name: 'Comment (optional)' })).not.toBeInTheDocument();
+    await page.getByRole('button', { name: 'Save Results' }).click();
+    await vi.waitFor(() => expect(saves).toHaveLength(1));
+    expect((saves[0] as any).Comments).toBeUndefined();
+  });
+
+  it('waits for confirmation after automatic completion in always mode and accepts a blank comment', async () => {
+    await render(<SessionRecorderInterface {...props} Settings={{ ...settings, DurationS: 0.3 }}
+      ApplicationSettings={{ ...props.ApplicationSettings, SessionCommentMode: 'always' }} />);
+    await userEvent.keyboard('{Enter}');
+    await expect.element(page.getByRole('dialog', { name: 'Session Completed' })).toBeVisible();
+    expect(saves).toHaveLength(0);
+    await userEvent.keyboard('{Escape}');
+    await expect.element(page.getByRole('dialog', { name: 'Session Completed' })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Discard' })).not.toBeInTheDocument();
+    await expect.element(page.getByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+    const overlay = document.querySelector<HTMLElement>('[data-state="open"].fixed.inset-0');
+    expect(overlay).not.toBeNull();
+    Object.assign(overlay!.style, { position: 'fixed', inset: '0' });
+    await page.elementLocator(overlay!).click({ position: { x: 5, y: 5 } });
+    await expect.element(page.getByRole('dialog', { name: 'Session Completed' })).toBeVisible();
+    overlay!.removeAttribute('style');
+    await page.getByRole('button', { name: 'Save Results' }).click();
+    await vi.waitFor(() => expect(saves).toHaveLength(1));
+    expect(saves[0]).toMatchObject({ EndedEarly: false });
+    expect((saves[0] as any).Comments).toBeUndefined();
+    expect(history.go).not.toHaveBeenCalled();
+  });
+
+  it('saves an early comment in always mode without a second prompt', async () => {
+    await render(<SessionRecorderInterface {...props}
+      ApplicationSettings={{ ...props.ApplicationSettings, SessionCommentMode: 'always' }} />);
+    await userEvent.keyboard('{Enter}');
+    await expect.element(page.getByTestId('running-state')).toHaveTextContent('Started');
+    await userEvent.keyboard('{Escape}');
+    await page.getByRole('textbox', { name: 'Comment (optional)' }).fill('Early note');
+    await page.getByRole('button', { name: 'Save Results' }).click();
+    await vi.waitFor(() => expect(saves).toHaveLength(1));
+    expect(saves[0]).toMatchObject({ EndedEarly: true, Comments: 'Early note' });
+    await expect.element(page.getByRole('dialog', { name: 'Session Completed' })).not.toBeInTheDocument();
+  });
+
+  it('carries an early draft to the completed-session prompt in always mode', async () => {
+    await render(<SessionRecorderInterface {...props} Settings={{ ...settings, DurationS: 0.5 }}
+      ApplicationSettings={{ ...props.ApplicationSettings, SessionCommentMode: 'always' }} />);
+    await userEvent.keyboard('{Enter}');
+    await expect.element(page.getByTestId('running-state')).toHaveTextContent('Started');
+    await userEvent.keyboard('{Escape}');
+    await page.getByRole('textbox', { name: 'Comment (optional)' }).fill('Carry this note');
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    expect(saves).toHaveLength(0);
+    await page.getByRole('button', { name: 'Resume' }).click();
+    await expect.element(page.getByRole('dialog', { name: 'Session Completed' })).toBeVisible();
+    await expect.element(page.getByRole('textbox', { name: 'Comment (optional)' })).toHaveValue('Carry this note');
+    await page.getByRole('button', { name: 'Save Results' }).click();
+    await vi.waitFor(() => expect(saves).toHaveLength(1));
+    expect(saves[0]).toMatchObject({ EndedEarly: false, Comments: 'Carry this note' });
+  });
+
+  it('does not save an early draft when ended_early resolves to a completed result', async () => {
+    await render(<SessionRecorderInterface {...props} Settings={{ ...settings, DurationS: 0.5 }} />);
+    await userEvent.keyboard('{Enter}');
+    await expect.element(page.getByTestId('running-state')).toHaveTextContent('Started');
+    await userEvent.keyboard('{Escape}');
+    await page.getByRole('textbox', { name: 'Comment (optional)' }).fill('Early draft');
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    await page.getByRole('button', { name: 'Resume' }).click();
+    await vi.waitFor(() => expect(saves).toHaveLength(1));
+    expect(saves[0]).toMatchObject({ EndedEarly: false });
+    expect((saves[0] as any).Comments).toBeUndefined();
+  });
+
+  it('clears a draft when the user resumes and never saves discarded comments', async () => {
+    await render(<SessionRecorderInterface {...props} />);
+    await userEvent.keyboard('{Enter}');
+    await expect.element(page.getByTestId('running-state')).toHaveTextContent('Started');
+    await userEvent.keyboard('{Escape}');
+    await page.getByRole('textbox', { name: 'Comment (optional)' }).fill('Abandoned draft');
+    await page.getByRole('button', { name: 'Resume' }).click();
+    await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await expect.element(page.getByRole('textbox', { name: 'Comment (optional)' })).toHaveValue('');
+    await page.getByRole('textbox', { name: 'Comment (optional)' }).fill('Discarded draft');
+    await page.getByRole('button', { name: 'Discard' }).click();
+    await vi.waitFor(() => expect(history.go).toHaveBeenCalledWith(-1));
+    expect(saves).toHaveLength(0);
   });
 });

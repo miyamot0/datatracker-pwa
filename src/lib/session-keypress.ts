@@ -84,6 +84,7 @@ export function handleWorkerMessage(
     scheduleUIUpdate,
     setKeysPressed,
     activeTimerRef,
+    comments,
   }: {
     Group: string;
     Individual: string;
@@ -139,6 +140,7 @@ export function handleWorkerMessage(
     scheduleUIUpdate: () => void;
     setKeysPressed: Dispatch<SetStateAction<KeyManageType[]>>;
     activeTimerRef: MutableRefObject<TimerSetting>;
+    comments?: string;
   },
 ) {
   const { type, payload } = event.data;
@@ -276,6 +278,7 @@ export function handleWorkerMessage(
           Evaluation,
           Handle,
           Settings,
+          comments,
         });
       }
       break;
@@ -307,6 +310,7 @@ export async function handleSessionEnded(
     setStartTime,
     wakelockRef,
     endingProcessedRef,
+    comments,
   }: {
     Group: string;
     Individual: string;
@@ -356,6 +360,7 @@ export async function handleSessionEnded(
     setStartTime: Dispatch<SetStateAction<Date | null>>;
     wakelockRef: MutableRefObject<WakeLockSentinel | undefined>;
     endingProcessedRef: MutableRefObject<boolean>;
+    comments?: string;
   },
 ) {
   const {
@@ -398,6 +403,7 @@ export async function handleSessionEnded(
       TimerTwo: timers.second,
       TimerThree: timers.third,
       SpecialKeyTimers: specialKeyTimers || {},
+      ...(comments ? { Comments: comments } : {}),
     } satisfies SavedSessionResult;
 
     if (wakelockRef.current) wakelockRef.current.release();
@@ -559,6 +565,7 @@ export function SessionProcessKeypress(
     history,
     conclusionPendingRef,
     requestConclusion,
+    sessionFinishedRef,
   }: {
     ApplicationSettings: ApplicationSettingsTypes;
     Keyset: KeySet;
@@ -571,6 +578,7 @@ export function SessionProcessKeypress(
     history: RouterHistory;
     conclusionPendingRef: MutableRefObject<boolean>;
     requestConclusion: (timestamp: number) => void;
+    sessionFinishedRef: MutableRefObject<boolean>;
   },
 ) {
   if (ev.repeat) return;
@@ -607,7 +615,7 @@ export function SessionProcessKeypress(
             const sentinel = await navigator.wakeLock.request('screen');
 
             // Session may have ended while the request was pending
-            if (endingProcessedRef.current) {
+            if (endingProcessedRef.current || sessionFinishedRef.current) {
               await sentinel.release();
             } else {
               wakelockRef.current = sentinel;
