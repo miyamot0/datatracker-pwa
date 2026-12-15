@@ -49,7 +49,7 @@ function processSessionData(
     processed.frequencyKeys = processFrequencyKeys(result, keyset, options);
   }
 
-  if (options.keyTypes.duration && keyset.DurationKeys.length > 0) {
+  if (options.keyTypes.duration && (keyset.DurationKeys.length > 0 || keyset.ScorableDurationKeys.length > 0)) {
     processed.durationKeys = processDurationKeys(result, keyset, options);
   }
 

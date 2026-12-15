@@ -35,6 +35,8 @@ Within this table, information is summarized with respect to individual timers a
 
 Additionally, beyond system-level timers (e.g., Timer #1, Timer #2), users can explore the rates and durations of events per Special Duration Keys as well. These are duration keys that function as timers as well, which provide more flexibility in both guiding session as well as quantifying behavior. Options to score available data per these periods are provided in the same dropdown as the systems-level Timers.
 
+When a special timer or scorable duration key is selected, the duration table includes ordinary and scorable duration targets. Seconds count only the overlap with the selected key's active periods, and percentage divides those seconds by the total active time of that reference key. Each continuous overlap counts as a bout, so a target that remains active across two separate reference periods contributes two bouts. If the reference has no active time, the percentage is undefined and appears as `NaN`.
+
 #### Scoring Figure Data
 
 The rate and proportion figures have a scoring dropdown below the figure. **Score Timer #1 Time** is the default. Select **Score Total Time** to include behavior throughout the session, divided by the recorded total session time. Numbered and special timers instead score behavior during their own active periods. The selection is saved locally for each figure and restored when available; an unavailable saved timer falls back to Timer #1.

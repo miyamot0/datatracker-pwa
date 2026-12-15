@@ -82,13 +82,15 @@ describe('processDurationKeys', () => {
     expect(mockWalk).not.toHaveBeenCalled();
   });
 
-  it('returns early (empty) when DurationKeys is empty even if ScorableDurationKeys has items', () => {
+  it('processes scorable keys when ordinary DurationKeys is empty', () => {
     const keyset = makeKeyset({
       DurationKeys: [],
       ScorableDurationKeys: [{ KeyName: 'ScorKey', KeyDescription: 'Scor Key', KeyCode: 99 }],
     });
+    mockTotal.mockReturnValueOnce({ Value: 15, Bouts: 1 });
     const result = processDurationKeys(makeResult(), keyset, makeOptions());
-    expect(result).toEqual([]);
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({ keyName: 'ScorKey', rawValue: 15 });
   });
 
   // -- DurationKeys + ScorableDurationKeys combined ---------------------------

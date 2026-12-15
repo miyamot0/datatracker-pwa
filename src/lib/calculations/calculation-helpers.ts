@@ -131,6 +131,16 @@ export function convertLegacyTimerType(legacyType: SessionTerminationOptionsType
     default:
       // Handle special duration key (passed as string)
       if (typeof legacyType === 'string') {
+        if (legacyType.startsWith('End on ')) {
+          const key = keyset.SpecialDurationKeys.find((item) => legacyType === `End on ${item.KeyDescription}`);
+          return key ? createSpecialTimerType(key.KeyName, 'system') : 'Total';
+        }
+
+        if (legacyType.startsWith('Score by ')) {
+          const key = keyset.ScorableDurationKeys.find((item) => legacyType === `Score by ${item.KeyDescription}`);
+          return key ? createSpecialTimerType(key.KeyName, 'duration') : 'Total';
+        }
+
         const findSpecialKey = keyset.SpecialDurationKeys.find((key) => legacyType.endsWith(key.KeyDescription));
 
         if (findSpecialKey) {
@@ -155,8 +165,8 @@ export function convertLegacyTimerType(legacyType: SessionTerminationOptionsType
  * @param keyName - The name of the special duration key to use as timer
  * @return A UnifiedTimerType representing this special key timer
  */
-export function createSpecialTimerType(keyName: string): UnifiedTimerType {
-  return { type: 'Special', keyName };
+export function createSpecialTimerType(keyName: string, source?: 'system' | 'duration'): UnifiedTimerType {
+  return source ? { type: 'Special', keyName, source } : { type: 'Special', keyName };
 }
 
 /**
@@ -175,7 +185,8 @@ export function identifyStrategyTimingStrategy(keyset: KeySet, timerType: Unifie
   if (isSpecialScoring) {
     const keyValue = timerType.keyName;
 
-    const checkSpecialKey = keyset.SpecialDurationKeys.find((key) => key.KeyName === keyValue);
+    const checkSpecialKey =
+      timerType.source !== 'duration' && keyset.SpecialDurationKeys.find((key) => key.KeyName === keyValue);
     if (checkSpecialKey) {
       return {
         special: true,
@@ -186,7 +197,8 @@ export function identifyStrategyTimingStrategy(keyset: KeySet, timerType: Unifie
       };
     }
 
-    const checkScoringKey = keyset.ScorableDurationKeys.find((key) => key.KeyName === keyValue);
+    const checkScoringKey =
+      timerType.source !== 'system' && keyset.ScorableDurationKeys.find((key) => key.KeyName === keyValue);
     if (checkScoringKey) {
       return {
         special: true,

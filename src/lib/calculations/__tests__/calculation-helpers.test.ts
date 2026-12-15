@@ -239,6 +239,19 @@ describe('convertLegacyTimerType', () => {
     expect(result).toEqual({ type: 'Special', keyName: 'scoringKey' });
   });
 
+  it('resolves exact option prefixes and retains the reference source when names overlap', () => {
+    const overlapping = makeKeyset({
+      SpecialDurationKeys: [{ KeyName: 'shared', KeyDescription: 'Period', KeyCode: 1 }],
+      ScorableDurationKeys: [{ KeyName: 'shared', KeyDescription: 'Other Period', KeyCode: 2 }],
+    });
+    const special = convertLegacyTimerType('End on Period', overlapping);
+    const scoring = convertLegacyTimerType('Score by Other Period', overlapping);
+    expect(special).toEqual({ type: 'Special', keyName: 'shared', source: 'system' });
+    expect(scoring).toEqual({ type: 'Special', keyName: 'shared', source: 'duration' });
+    expect(identifyStrategyTimingStrategy(overlapping, special).schedule).toBe('system');
+    expect(identifyStrategyTimingStrategy(overlapping, scoring).schedule).toBe('duration');
+  });
+
   it('returns Total for an unmatched string', () => {
     expect(convertLegacyTimerType('unknown value xyz', keyset)).toBe('Total');
   });

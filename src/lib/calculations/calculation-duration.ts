@@ -17,7 +17,7 @@ export function processDurationKeys(
   keyset: KeySet,
   options: SessionProcessingOptions,
 ): ProcessedKeyResult[] {
-  if (keyset.DurationKeys.length === 0) return [];
+  if (keyset.DurationKeys.length === 0 && keyset.ScorableDurationKeys.length === 0) return [];
 
   const timerSeconds = getUnifiedTimerValue(result, options);
 

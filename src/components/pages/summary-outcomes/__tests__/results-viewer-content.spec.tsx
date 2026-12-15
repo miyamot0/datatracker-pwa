@@ -20,6 +20,7 @@ vi.mock('@/components/ui/select', async (importOriginal) => {
           <>
             <button onClick={() => onValueChange('End on Timer #1')}>Set Fixed Schedule</button>
             <button onClick={() => onValueChange('End on Primary Timer')}>Set Total Schedule</button>
+            <button onClick={() => onValueChange('End on Special')}>Set Special Timer</button>
             <button onClick={() => onValueChange('Score by Special')}>Set Special Schedule</button>
             <button onClick={() => onValueChange('Unknown Value')}>Set Unknown Schedule</button>
           </>
@@ -174,13 +175,22 @@ describe('ResultsViewerContent', () => {
     await expect.element(page.getByTestId('dur-comments')).toHaveTextContent('Reliability note');
   });
 
-  it('changes schedule to special key option and hides duration view', async () => {
+  it.each([
+    ['Set Special Timer', 'End on Special'],
+    ['Set Special Schedule', 'Score by Special'],
+  ])('shows both result views for %s', async (button, schedule) => {
     await renderPage();
 
-    await page.getByRole('button', { name: 'Set Special Schedule' }).click();
+    await page.getByRole('button', { name: button }).click();
 
-    await expect.element(page.getByTestId('freq-view')).toHaveTextContent('freq:Score by Special:1,2');
-    expect(await page.getByTestId('dur-view').query()).toBeNull();
+    await expect.element(page.getByTestId('freq-view')).toHaveTextContent(`freq:${schedule}:1,2`);
+    await expect.element(page.getByTestId('dur-view')).toHaveTextContent(`dur:${schedule}:1,2`);
+  });
+
+  it('shows duration results when only scorable duration keys exist', async () => {
+    await renderPage({ Keyset: { ...keysetWithBoth, DurationKeys: [] } });
+    await page.getByRole('button', { name: 'Set Special Schedule' }).click();
+    await expect.element(page.getByTestId('dur-view')).toHaveTextContent('dur:Score by Special:1,2');
   });
 
   it('ignores unknown schedule and keeps previous state', async () => {
@@ -199,6 +209,7 @@ describe('ResultsViewerContent', () => {
         ...keysetWithBoth,
         FrequencyKeys: [],
         DurationKeys: [],
+        ScorableDurationKeys: [],
       } as any,
     });
 

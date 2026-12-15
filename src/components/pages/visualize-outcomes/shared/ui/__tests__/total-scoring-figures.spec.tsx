@@ -102,6 +102,37 @@ describe('Total scoring in figures', () => {
     expect(chart.mock.lastCall?.[0].preparedData[0].Duration).toBeCloseTo(80 / 120 * 100);
   });
 
+  it('passes scorable-only target data for a special reference to the proportion chart', async () => {
+    chart.mockClear();
+    const scorable = { KeyCode: 3, KeyName: 'scoring', KeyDescription: 'Scoring' };
+    const special = { KeyCode: 4, KeyName: 'special', KeyDescription: 'Special' };
+    const specialKeyset: KeySet = {
+      ...keyset,
+      DurationKeys: [],
+      ScorableDurationKeys: [scorable],
+      SpecialDurationKeys: [special],
+    };
+    const specialSession: SavedSessionResult = {
+      ...session,
+      Keyset: specialKeyset,
+      SystemKeyPresses: [20, 40, 60, 90].map((time) => event('special', time, 'System')),
+      DurationKeyPresses: [10, 70].map((time) => event('scoring', time, 'Duration')),
+    };
+    await render(
+      <ProportionFigureVisualization
+        {...props}
+        FilteredSessions={[specialSession]}
+        DynamicKeySet={specialKeyset}
+        ScheduleOption="End on Special"
+      />,
+    );
+    expect(chart.mock.lastCall?.[0].preparedData[0]).toMatchObject({
+      Scoring: 60,
+      'Scoring-Bouts': 2,
+      'Scoring-Bout-Ave': 15,
+    });
+  });
+
   it.each([
     ['Rate', 'rate', RateFigureVisualization, 'Frequency', 1.5],
     ['Duration', 'proportion', ProportionFigureVisualization, 'Duration', 80 / 120 * 100],
