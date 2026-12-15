@@ -182,6 +182,7 @@ describe('SessionRecorderInterface', () => {
     mockQuerySetData.mockReset();
     mockQueryInvalidate.mockReset();
     mockRouter.invalidate.mockReset();
+    mockRouter.history.go.mockReset();
     mockUseEventListener.mockReset();
     mockSessionProcessKeypress.mockReset();
     mockHandleMessageChannel.mockReset();
@@ -531,34 +532,152 @@ describe('SessionRecorderInterface', () => {
     expect(ctx.ApplicationSettings).toBe(newAppSettings);
   });
 
-  it('confirmEndedEarly opens the confirm dialog and resolves true on Save Results', async () => {
+  it('saves the frozen snapshot and ignores the later worker stop result', async () => {
     await render(<SessionRecorderInterface {...buildProps()} />);
     const worker = workerInstances[0];
-
-    worker.onmessage?.({ data: { type: 'SYSTEM_EVENT' } } as MessageEvent<any>);
-    const { confirmEndedEarly } = mockHandleWorkerMessage.mock.calls.at(-1)[1];
-
-    const decision = confirmEndedEarly();
+    mockUseEventListener.mock.calls.at(-1)[1]({ key: 'Escape' });
+    const { requestConclusion } = mockSessionProcessKeypress.mock.calls.at(-1)[1];
+    requestConclusion(12345);
 
     await expect.element(page.getByRole('dialog')).toBeVisible();
-    await expect.element(page.getByRole('button', { name: 'Save Results', exact: true })).toHaveFocus();
+    expect(worker.postMessage).toHaveBeenCalledWith({ type: 'REQUEST_END_SNAPSHOT', payload: { timestamp: 12345 } });
     await page.getByRole('button', { name: 'Save Results', exact: true }).click();
 
-    await expect(decision).resolves.toBe(true);
-    await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+    const snapshot = { reason: 'Cancelled', timers: { total: 5 }, endTime: '2024-01-01T00:00:05.000Z' };
+    worker.onmessage?.({ data: { type: 'SESSION_END_SNAPSHOT', payload: snapshot } });
+    expect(worker.postMessage).toHaveBeenCalledWith({ type: 'STOP_SESSION', payload: { reason: 'Cancelled' } });
+    expect(mockHandleWorkerMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { type: 'SESSION_ENDED', payload: snapshot } }),
+      expect.anything(),
+    );
   });
 
-  it('confirmEndedEarly resolves false when the user discards', async () => {
+  it('resumes without ending the worker and keeps automatic completion when it already occurred', async () => {
     await render(<SessionRecorderInterface {...buildProps()} />);
     const worker = workerInstances[0];
+    mockUseEventListener.mock.calls.at(-1)[1]({ key: 'Escape' });
+    const { requestConclusion } = mockSessionProcessKeypress.mock.calls.at(-1)[1];
+    requestConclusion(100);
+    const completed = { reason: 'Completed', timers: { total: 10 } };
+    worker.onmessage?.({ data: { type: 'SESSION_ENDED', payload: completed } });
+    worker.onmessage?.({ data: { type: 'SESSION_END_SNAPSHOT', payload: { reason: 'Cancelled' } } });
+    await page.getByRole('button', { name: 'Resume', exact: true }).click();
+    await vi.waitFor(() => expect(mockHandleWorkerMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { type: 'SESSION_ENDED', payload: completed } }),
+      expect.anything(),
+    ));
+    expect(worker.postMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'STOP_SESSION' }));
+  });
 
-    worker.onmessage?.({ data: { type: 'SYSTEM_EVENT' } } as MessageEvent<any>);
-    const { confirmEndedEarly } = mockHandleWorkerMessage.mock.calls.at(-1)[1];
+  it('acknowledges the automatic-end barrier while the conclusion dialog is open', async () => {
+    await render(<SessionRecorderInterface {...buildProps()} />);
+    const worker = workerInstances[0];
+    mockUseEventListener.mock.calls.at(-1)[1]({ key: 'Escape' });
+    mockSessionProcessKeypress.mock.calls.at(-1)[1].requestConclusion(100);
+    worker.onmessage?.({ data: { type: 'AUTO_END_PENDING' } });
+    expect(worker.postMessage).toHaveBeenCalledWith({ type: 'CONFIRM_AUTO_END' });
+    await expect.element(page.getByRole('dialog')).toBeVisible();
+  });
 
-    const decision = confirmEndedEarly();
-
+  it('discards explicitly without saving', async () => {
+    await render(<SessionRecorderInterface {...buildProps()} />);
+    const worker = workerInstances[0];
+    mockUseEventListener.mock.calls.at(-1)[1]({ key: 'Escape' });
+    mockSessionProcessKeypress.mock.calls.at(-1)[1].requestConclusion(100);
+    worker.onmessage?.({ data: { type: 'SESSION_END_SNAPSHOT', payload: { reason: 'Cancelled' } } });
     await page.getByRole('button', { name: 'Discard', exact: true }).click();
+    await vi.waitFor(() => expect(mockRouter.history.go).toHaveBeenCalledWith(-1));
+    expect(mockHandleWorkerMessage).not.toHaveBeenCalled();
+  });
 
-    await expect(decision).resolves.toBe(false);
+  it('closing the prompt resumes and does not permit duplicate snapshot requests', async () => {
+    await render(<SessionRecorderInterface {...buildProps()} />);
+    const worker = workerInstances[0];
+    mockUseEventListener.mock.calls.at(-1)[1]({ key: 'Escape' });
+    const { requestConclusion, conclusionPendingRef } = mockSessionProcessKeypress.mock.calls.at(-1)[1];
+    requestConclusion(100);
+    requestConclusion(101);
+    expect(worker.postMessage.mock.calls.filter(([message]: any[]) => message.type === 'REQUEST_END_SNAPSHOT'))
+      .toHaveLength(1);
+    worker.onmessage?.({ data: { type: 'SESSION_END_SNAPSHOT', payload: { reason: 'Cancelled' } } });
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await vi.waitFor(() => expect(conclusionPendingRef.current).toBe(false));
+    expect(worker.postMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'STOP_SESSION' }));
+    expect(mockRouter.history.go).not.toHaveBeenCalled();
+  });
+
+  it('allows explicit discard if the worker fails before sending its snapshot', async () => {
+    await render(<SessionRecorderInterface {...buildProps()} />);
+    const worker = workerInstances[0];
+    mockUseEventListener.mock.calls.at(-1)[1]({ key: 'Escape' });
+    mockSessionProcessKeypress.mock.calls.at(-1)[1].requestConclusion(100);
+    await page.getByRole('button', { name: 'Save Results', exact: true }).click();
+    worker.onerror?.(new ErrorEvent('error'));
+    await expect.element(page.getByRole('dialog')).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Save Results' })).toBeDisabled();
+    await page.getByRole('button', { name: 'Discard', exact: true }).click();
+    await vi.waitFor(() => expect(mockRouter.history.go).toHaveBeenCalledWith(-1));
+  });
+
+  it('lets the user resume if the snapshot is unavailable', async () => {
+    await render(<SessionRecorderInterface {...buildProps()} />);
+    const worker = workerInstances[0];
+    mockUseEventListener.mock.calls.at(-1)[1]({ key: 'Escape' });
+    const { requestConclusion, conclusionPendingRef } = mockSessionProcessKeypress.mock.calls.at(-1)[1];
+    requestConclusion(100);
+    await expect.element(page.getByRole('dialog')).toBeVisible();
+    worker.onmessage?.({ data: { type: 'SESSION_END_SNAPSHOT_ERROR' } });
+    await expect.element(page.getByRole('button', { name: 'Save Results' })).toBeDisabled();
+    await page.getByRole('button', { name: 'Resume', exact: true }).click();
+    await vi.waitFor(() => expect(conclusionPendingRef.current).toBe(false));
+    expect(worker.postMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'STOP_SESSION' }));
+  });
+
+  it('uses the completed result when Escape follows the automatic endpoint', async () => {
+    await render(<SessionRecorderInterface {...buildProps()} />);
+    const worker = workerInstances[0];
+    mockUseEventListener.mock.calls.at(-1)[1]({ key: 'Escape' });
+    mockSessionProcessKeypress.mock.calls.at(-1)[1].requestConclusion(100);
+    const completed = { reason: 'Completed', timers: { total: 10 } };
+    worker.onmessage?.({ data: { type: 'SESSION_ENDED', payload: completed } });
+    worker.onmessage?.({ data: { type: 'SESSION_END_SNAPSHOT_ERROR' } });
+    await page.getByRole('button', { name: 'Save Results', exact: true }).click();
+    await vi.waitFor(() => expect(mockHandleWorkerMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { type: 'SESSION_ENDED', payload: completed } }),
+      expect.anything(),
+    ));
+  });
+
+  it('offers the completed result if automatic completion follows a snapshot error', async () => {
+    await render(<SessionRecorderInterface {...buildProps()} />);
+    const worker = workerInstances[0];
+    mockUseEventListener.mock.calls.at(-1)[1]({ key: 'Escape' });
+    mockSessionProcessKeypress.mock.calls.at(-1)[1].requestConclusion(100);
+    await expect.element(page.getByRole('dialog')).toBeVisible();
+    worker.onmessage?.({ data: { type: 'SESSION_END_SNAPSHOT_ERROR' } });
+    await expect.element(page.getByRole('button', { name: 'Save Results' })).toBeDisabled();
+    const completed = { reason: 'Completed', timers: { total: 10 } };
+    worker.onmessage?.({ data: { type: 'SESSION_ENDED', payload: completed } });
+    await page.getByRole('button', { name: 'Save Results' }).click();
+    await vi.waitFor(() => expect(mockHandleWorkerMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { type: 'SESSION_ENDED', payload: completed } }),
+      expect.anything(),
+    ));
+  });
+
+  it('resumes when the overlay is clicked', async () => {
+    await render(<SessionRecorderInterface {...buildProps()} />);
+    const worker = workerInstances[0];
+    mockUseEventListener.mock.calls.at(-1)[1]({ key: 'Escape' });
+    const { requestConclusion, conclusionPendingRef } = mockSessionProcessKeypress.mock.calls.at(-1)[1];
+    requestConclusion(100);
+    worker.onmessage?.({ data: { type: 'SESSION_END_SNAPSHOT', payload: { reason: 'Cancelled' } } });
+    await expect.element(page.getByRole('dialog')).toBeVisible();
+    const overlay = document.querySelector<HTMLElement>('[data-state="open"].fixed.inset-0');
+    expect(overlay).not.toBeNull();
+    Object.assign(overlay!.style, { position: 'fixed', inset: '0' });
+    await page.elementLocator(overlay!).click({ position: { x: 5, y: 5 } });
+    await vi.waitFor(() => expect(conclusionPendingRef.current).toBe(false));
+    expect(worker.postMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'STOP_SESSION' }));
   });
 });

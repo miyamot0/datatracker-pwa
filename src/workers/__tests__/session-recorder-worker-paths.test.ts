@@ -22,7 +22,20 @@ const { mockCores, MockSessionRecorderCore } = vi.hoisted(() => {
     switchToSpecialKey = vi.fn(() => [{ KeyName: 'SpecialSwitch', KeyType: 'System' }]);
     processKey = vi.fn(() => ({ key: { KeyName: 'A' }, totalKeys: 1 }));
     deleteLastKey = vi.fn(() => ({ deletedKey: { KeyName: 'A' }, totalKeys: 0 }));
+    takeReplayedAutomaticEnd = vi.fn(() => false);
+    snapshotSession = vi.fn((timestamp: number) => ({
+      reason: 'Cancelled',
+      endTime: new Date(timestamp).toJSON(),
+      keysPressed: [],
+      systemKeysPressed: [],
+      timers: { total: 0, first: 0, second: 0, third: 0 },
+      specialKeyTimers: {},
+      startTime: null,
+    }));
     endSession = vi.fn(() => ({ reason: 'Completed', keysPressed: [], timers: {} }));
+    completeAutomatically = vi.fn((atOrBefore?: number) =>
+      atOrBefore === undefined ? { reason: 'Completed', keysPressed: [] } : null,
+    );
 
     static getTimerConstants = vi.fn(() => ({ TIME_DELTA: 10, TIME_UNIT: 1000, INCREMENT: 0.01 }));
   }
@@ -81,17 +94,19 @@ describe('session-recorder-worker paths', () => {
   });
 
   describe('timer loop', () => {
-    it('ends the session as Completed when the core reports shouldEnd, then stops ticking', async () => {
+    it('waits for the main-thread barrier before finalizing automatic completion', async () => {
       const { core, send } = await loadWorker();
       core.getState.mockReturnValue({ activeTimer: 'Primary', activeSpecialKey: null, isRunning: true });
-      core.endSession.mockReturnValue({ reason: 'Completed', keysPressed: [] });
       core.updateTimers.mockReturnValueOnce({ shouldEnd: true, timerUpdate: null });
       send(initMessage);
       send({ type: 'START_SESSION' });
 
       vi.advanceTimersByTime(10);
 
-      expect(core.endSession).toHaveBeenCalledWith('Completed');
+      expect(mockPostMessage).toHaveBeenLastCalledWith({ type: 'AUTO_END_PENDING' });
+      expect(core.completeAutomatically).not.toHaveBeenCalled();
+      send({ type: 'CONFIRM_AUTO_END' });
+      expect(core.completeAutomatically).toHaveBeenCalledOnce();
       expect(mockPostMessage).toHaveBeenLastCalledWith({
         type: 'SESSION_ENDED',
         payload: { reason: 'Completed', keysPressed: [] },
@@ -100,6 +115,32 @@ describe('session-recorder-worker paths', () => {
       const ticksAfterEnd = core.updateTimers.mock.calls.length;
       vi.advanceTimersByTime(100);
       expect(core.updateTimers.mock.calls.length).toBe(ticksAfterEnd);
+    });
+
+    it('keeps recording if an earlier queued switch invalidates the automatic endpoint', async () => {
+      const { core, send } = await loadWorker();
+      core.getState.mockReturnValue({ activeTimer: 'Primary', activeSpecialKey: null, isRunning: true });
+      core.updateTimers.mockReturnValueOnce({ shouldEnd: true, timerUpdate: null });
+      core.completeAutomatically.mockReturnValueOnce(null);
+      send(initMessage);
+      send({ type: 'START_SESSION' });
+      vi.advanceTimersByTime(10);
+      send({ type: 'SWITCH_TIMER', payload: { timer: 'Secondary', timestamp: 100 } });
+      send({ type: 'CONFIRM_AUTO_END' });
+      expect(core.switchTimer).toHaveBeenCalledWith('Secondary', 100);
+      expect(core.completeAutomatically).toHaveBeenCalledOnce();
+      expect(mockPostMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'SESSION_ENDED' }));
+      vi.advanceTimersByTime(10);
+      expect(core.updateTimers).toHaveBeenCalledTimes(2);
+    });
+
+    it('opens the completion barrier when replay reveals an earlier endpoint', async () => {
+      const { core, send } = await loadWorker();
+      core.takeReplayedAutomaticEnd.mockReturnValueOnce(true);
+      send(initMessage);
+      send({ type: 'START_SESSION' });
+      send({ type: 'SWITCH_TIMER', payload: { timer: 'Secondary', timestamp: 100 } });
+      expect(mockPostMessage).toHaveBeenLastCalledWith({ type: 'AUTO_END_PENDING' });
     });
 
     it('does not post TIMER_UPDATE when the core returns no timerUpdate on a throttle boundary', async () => {
@@ -227,6 +268,100 @@ describe('session-recorder-worker paths', () => {
     });
   });
 
+  describe('end snapshots', () => {
+    it('preserves a snapshot before a pending automatic endpoint', async () => {
+      const { core, send } = await loadWorker();
+      core.getState.mockReturnValue({ activeTimer: 'Primary', activeSpecialKey: null, isRunning: true });
+      core.updateTimers.mockReturnValueOnce({ shouldEnd: true, timerUpdate: null });
+      send(initMessage);
+      send({ type: 'START_SESSION' });
+      vi.advanceTimersByTime(10);
+      const timestamp = Date.now() - 5;
+      send({ type: 'REQUEST_END_SNAPSHOT', payload: { timestamp } });
+      expect(mockPostMessage).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'SESSION_END_SNAPSHOT' }));
+      send({ type: 'CONFIRM_AUTO_END' });
+      expect(mockPostMessage).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'SESSION_ENDED' }));
+    });
+
+    it('completes before rejecting a snapshot requested after the pending endpoint', async () => {
+      const { core, send } = await loadWorker();
+      core.getState.mockReturnValue({ activeTimer: 'Primary', activeSpecialKey: null, isRunning: true });
+      core.updateTimers.mockReturnValueOnce({ shouldEnd: true, timerUpdate: null });
+      core.completeAutomatically.mockReturnValueOnce({ reason: 'Completed', keysPressed: [] });
+      core.snapshotSession.mockReturnValueOnce(null);
+      send(initMessage);
+      send({ type: 'START_SESSION' });
+      vi.advanceTimersByTime(10);
+      send({ type: 'REQUEST_END_SNAPSHOT', payload: { timestamp: Date.now() } });
+      expect(mockPostMessage.mock.calls.slice(-2).map(([message]) => message.type)).toEqual([
+        'SESSION_ENDED',
+        'SESSION_END_SNAPSHOT_ERROR',
+      ]);
+    });
+
+    it('replies to repeated snapshot requests without ending or stopping the active session', async () => {
+      const { core, send } = await loadWorker();
+      core.getState.mockReturnValue({ activeTimer: 'Primary', activeSpecialKey: null, isRunning: true });
+      send(initMessage);
+      send({ type: 'START_SESSION' });
+      const timestamp = Date.now();
+
+      send({ type: 'REQUEST_END_SNAPSHOT', payload: { timestamp } });
+      send({ type: 'REQUEST_END_SNAPSHOT', payload: { timestamp } });
+
+      expect(core.snapshotSession).toHaveBeenCalledTimes(2);
+      expect(core.snapshotSession).toHaveBeenCalledWith(timestamp);
+      expect(mockPostMessage.mock.calls.map(([message]) => message.type)).toEqual([
+        'SYSTEM_EVENT',
+        'SESSION_END_SNAPSHOT',
+        'SESSION_END_SNAPSHOT',
+      ]);
+      expect(core.endSession).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(10);
+      expect(core.updateTimers).toHaveBeenCalledTimes(1);
+    });
+
+    it('answers a delayed request after the automatic completion response', async () => {
+      const { core, send } = await loadWorker();
+      core.getState.mockReturnValue({ activeTimer: 'Primary', activeSpecialKey: null, isRunning: true });
+      core.updateTimers.mockReturnValueOnce({ shouldEnd: true, timerUpdate: null });
+      send(initMessage);
+      send({ type: 'START_SESSION' });
+      const timestamp = Date.now();
+
+      vi.advanceTimersByTime(10);
+      send({ type: 'CONFIRM_AUTO_END' });
+      send({ type: 'REQUEST_END_SNAPSHOT', payload: { timestamp } });
+
+      expect(mockPostMessage.mock.calls.map(([message]) => message.type)).toEqual([
+        'SYSTEM_EVENT',
+        'AUTO_END_PENDING',
+        'SESSION_ENDED',
+        'SESSION_END_SNAPSHOT',
+      ]);
+      expect(core.snapshotSession).toHaveBeenCalledWith(timestamp);
+    });
+
+    it('sends a typed error instead of silently dropping an unavailable snapshot', async () => {
+      const { core, send } = await loadWorker();
+      core.snapshotSession.mockReturnValueOnce(null);
+      send(initMessage);
+      const timestamp = Date.now();
+
+      send({ type: 'REQUEST_END_SNAPSHOT', payload: { timestamp } });
+
+      expect(mockPostMessage).toHaveBeenCalledWith({
+        type: 'SESSION_END_SNAPSHOT_ERROR',
+        payload: {
+          errorCode: 'SNAPSHOT_UNAVAILABLE',
+          errorMessage: 'The requested snapshot is outside the available session history.',
+        },
+        timestamp,
+      });
+    });
+  });
+
   describe('core returns no result', () => {
     it('posts nothing for a timer switch the core rejects', async () => {
       const { core, send } = await loadWorker();
@@ -344,7 +479,7 @@ describe('session-recorder-worker paths', () => {
       send(initMessage);
       send({ type: 'SWITCH_TIMER', payload: { timer: 'Tertiary' } } as any);
 
-      expect(core.switchTimer).toHaveBeenCalledWith('Tertiary');
+      expect(core.switchTimer).toHaveBeenCalledWith('Tertiary', undefined);
       expect(mockPostMessage).toHaveBeenCalledWith({
         type: 'SYSTEM_EVENT',
         payload: {
@@ -368,7 +503,7 @@ describe('session-recorder-worker paths', () => {
       send(initMessage);
       send({ type: 'SWITCH_SPECIAL_KEY', payload: { specialKeyName: 'Y' } } as any);
 
-      expect(core.switchToSpecialKey).toHaveBeenCalledWith('Y');
+      expect(core.switchToSpecialKey).toHaveBeenCalledWith('Y', undefined);
       expect(mockPostMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'SYSTEM_EVENT' }));
     });
 
@@ -386,7 +521,7 @@ describe('session-recorder-worker paths', () => {
       send(initMessage);
       send({ type: 'PROCESS_KEY', payload: { keyName: 'A', keyCode: 0 } } as any);
 
-      expect(core.processKey).toHaveBeenCalledWith('A', 0);
+      expect(core.processKey).toHaveBeenCalledWith('A', 0, undefined);
       expect(mockPostMessage).toHaveBeenCalledWith({
         type: 'KEY_PROCESSED',
         payload: { key: { KeyName: 'A' }, totalKeys: 1 },

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { SessionRecorderCore, getHighResTime, formatTimestamp } from '../recorder-core';
 import { SavedSettings } from '@/lib/dtos/session-settings';
 import { KeySet } from '@/types/keyset/core';
@@ -31,6 +31,10 @@ describe('SessionRecorderCore', () => {
         { KeyName: '2', KeyCode: 50, KeyDescription: 'Number 2' },
       ],
     } as KeySet;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   describe('Initialization', () => {
@@ -183,6 +187,241 @@ describe('SessionRecorderCore', () => {
 
       expect(durationEvents).toHaveLength(2);
       expect(durationEvents[1].TimeIntoSession).toBeGreaterThanOrEqual(durationEvents[0].TimeIntoSession);
+      expect(durationEvents[1].TimePressed.toJSON()).toBe(result.endTime);
+      expect(result.systemKeysPressed.at(-2)?.TimePressed.toJSON()).toBe(result.endTime);
+      expect(result.systemKeysPressed.at(-1)?.TimePressed.toJSON()).toBe(result.endTime);
+    });
+
+    it('creates a timestamped snapshot without changing active keys, events, or timers', () => {
+      core.startSession();
+      core.processKey('1', 49);
+      core.processKey('2', 50);
+      core.updateTimers();
+      const stateBefore = core.getState();
+      const keysBefore = core.getKeysPressed();
+      const systemKeysBefore = core.getSystemKeysPressed();
+      const requestedAt = performance.timeOrigin + performance.now();
+
+      const snapshot = core.snapshotSession(requestedAt);
+
+      expect(snapshot).not.toBeNull();
+      expect(snapshot?.reason).toBe('Cancelled');
+      expect(snapshot?.endTime).toBe(new Date(requestedAt).toJSON());
+      expect(snapshot?.timers.total).toBe(stateBefore.secondsElapsedTotal);
+      expect(snapshot?.keysPressed.map((event) => event.KeyCode)).toEqual([49, 50, 49, 50]);
+      expect(snapshot?.keysPressed.slice(2).every((event) => event.TimePressed.getTime() === new Date(requestedAt).getTime())).toBe(true);
+      expect(snapshot?.systemKeysPressed.slice(-2).every((event) => event.TimePressed.getTime() === new Date(requestedAt).getTime())).toBe(
+        true,
+      );
+      expect(core.getState()).toEqual(stateBefore);
+      expect(core.getKeysPressed()).toEqual(keysBefore);
+      expect(core.getSystemKeysPressed()).toEqual(systemKeysBefore);
+      expect(core.getState().isRunning).toBe(true);
+    });
+
+    it('snapshots the active special timer and closes it at the requested instant', () => {
+      const specialKeyset = {
+        ...mockKeyset,
+        SpecialDurationKeys: [{ KeyName: 'SpecialTimer', KeyCode: 999, KeyDescription: 'Special Timer' }],
+      };
+      core.init(mockSettings, specialKeyset, 'normal');
+      core.startSession();
+      core.switchToSpecialKey('SpecialTimer');
+      core.updateTimers();
+      const requestedAt = performance.timeOrigin + performance.now();
+
+      const snapshot = core.snapshotSession(requestedAt);
+
+      expect(snapshot?.specialKeyTimers.SpecialTimer).toBe(0.01);
+      expect(snapshot?.systemKeysPressed.at(-2)).toMatchObject({
+        KeyName: 'SpecialTimer',
+        KeyDescription: 'End of SpecialTimer',
+        KeyScheduleRecording: 'Special',
+        ScheduleIndicator: 'End',
+      });
+      expect(snapshot?.systemKeysPressed.at(-2)?.TimePressed.getTime()).toBe(new Date(requestedAt).getTime());
+      expect(core.getState().activeSpecialKey).toBe('SpecialTimer');
+      expect(core.getState().isRunning).toBe(true);
+    });
+
+    it('replays key deletions at the snapshot instant without retaining copied event arrays', () => {
+      core.startSession();
+      core.processKey('1', 49);
+      core.processKey('2', 50);
+      core.deleteLastKey();
+      const requestedAt = performance.timeOrigin + performance.now();
+
+      const snapshot = core.snapshotSession(requestedAt);
+
+      expect(snapshot?.keysPressed.map((event) => event.KeyCode)).toEqual([49, 49]);
+      expect(snapshot?.keysPressed[1].TimePressed.getTime()).toBe(new Date(requestedAt).getTime());
+      expect(core.getKeysPressed().map((event) => event.KeyCode)).toEqual([49]);
+    });
+
+    it('resolves a delayed snapshot from history after automatic completion', () => {
+      vi.useFakeTimers();
+      const autoEndSettings = { DurationS: 0.02, TimerOption: 'End on Primary Timer' } as SavedSettings;
+      core.init(autoEndSettings, mockKeyset, 'normal');
+      core.startSession();
+
+      core.updateTimers();
+      core.updateTimers();
+      const requestedAt = Date.now();
+      vi.advanceTimersByTime(10);
+      core.updateTimers();
+      const { shouldEnd } = core.updateTimers();
+      expect(shouldEnd).toBe(true);
+      const completed = core.endSession('Completed');
+
+      const snapshot = core.snapshotSession(requestedAt);
+
+      expect(completed.reason).toBe('Completed');
+      expect(core.getState().isRunning).toBe(false);
+      expect(snapshot?.reason).toBe('Cancelled');
+      expect(snapshot?.endTime).toBe(new Date(requestedAt).toJSON());
+      expect(snapshot?.timers.total).toBe(0.02);
+      expect(snapshot?.systemKeysPressed.at(-1)?.TimePressed.getTime()).toBe(requestedAt);
+      expect(core.snapshotSession(new Date(completed.endTime).getTime() + 1)).toBeNull();
+    });
+
+    it('includes a queued behavior press at its occurrence time even when processed after Escape', () => {
+      vi.useFakeTimers();
+      core.startSession();
+      vi.advanceTimersByTime(10);
+      core.updateTimers();
+      vi.advanceTimersByTime(5);
+      const keyTime = Date.now();
+      vi.advanceTimersByTime(2);
+      const escapeTime = Date.now();
+      vi.advanceTimersByTime(3);
+      core.updateTimers();
+      vi.advanceTimersByTime(5);
+      core.processKey('A', 65, keyTime);
+
+      const snapshot = core.snapshotSession(escapeTime);
+      expect(snapshot?.keysPressed).toHaveLength(1);
+      expect(snapshot?.keysPressed[0].TimePressed.getTime()).toBe(keyTime);
+      expect(snapshot?.keysPressed[0].TimeIntoSession).toBe(0.01);
+      expect(snapshot?.timers.total).toBe(0.01);
+      expect(core.getState().secondsElapsedTotal).toBe(0.02);
+    });
+
+    it('reassigns delayed timer-switch ticks and preserves the corrected live session', () => {
+      vi.useFakeTimers();
+      core.startSession();
+      vi.advanceTimersByTime(10);
+      core.updateTimers();
+      vi.advanceTimersByTime(5);
+      const switchTime = Date.now();
+      vi.advanceTimersByTime(2);
+      const escapeTime = Date.now();
+      vi.advanceTimersByTime(3);
+      core.updateTimers();
+      vi.advanceTimersByTime(5);
+      core.switchTimer('Secondary', switchTime);
+
+      const snapshot = core.snapshotSession(escapeTime);
+      expect(snapshot?.timers).toMatchObject({ total: 0.01, first: 0.01, second: 0 });
+      expect(snapshot?.systemKeysPressed.at(-2)?.KeyDescription).toBe('End of Secondary');
+      expect(core.getState().secondsElapsedFirst).toBe(0.01);
+      expect(core.getState().secondsElapsedSecond).toBe(0.01);
+      expect(core.getState().activeTimer).toBe('Secondary');
+    });
+
+    it('rechecks automatic termination after a delayed switch and finalizes at the first valid endpoint', () => {
+      vi.useFakeTimers();
+      core.init({ ...mockSettings, DurationS: 0.01, TimerOption: 'End on Timer #1' }, mockKeyset, 'normal');
+      core.startSession();
+      vi.advanceTimersByTime(10);
+      core.updateTimers();
+      vi.advanceTimersByTime(5);
+      const switchTime = Date.now();
+      vi.advanceTimersByTime(5);
+      core.updateTimers();
+      vi.advanceTimersByTime(10);
+      expect(core.updateTimers().shouldEnd).toBe(true);
+
+      core.switchTimer('Secondary', switchTime);
+      expect(core.completeAutomatically()).toBeNull();
+      expect(core.getState().secondsElapsedFirst).toBe(0.01);
+      expect(core.getState().secondsElapsedSecond).toBe(0.02);
+
+      vi.advanceTimersByTime(5);
+      core.switchTimer('Primary', Date.now());
+      vi.advanceTimersByTime(5);
+      core.updateTimers();
+      vi.advanceTimersByTime(10);
+      const endpoint = Date.now();
+      expect(core.updateTimers().shouldEnd).toBe(true);
+      vi.advanceTimersByTime(5);
+      const lateKeyTime = Date.now();
+      vi.advanceTimersByTime(5);
+      core.updateTimers();
+      core.processKey('A', 65, lateKeyTime);
+
+      expect(core.completeAutomatically(endpoint - 1)).toBeNull();
+      const completed = core.completeAutomatically();
+      expect(completed?.reason).toBe('Completed');
+      expect(completed?.endTime).toBe(new Date(endpoint).toJSON());
+      expect(completed?.timers).toMatchObject({ first: 0.03, second: 0.02, total: 0.05 });
+      expect(completed?.keysPressed).toEqual([]);
+      expect(core.getState().isRunning).toBe(false);
+    });
+
+    it('replays delayed special-timer and delete inputs before snapshotting', () => {
+      vi.useFakeTimers();
+      core.init(mockSettings, {
+        ...mockKeyset,
+        SpecialDurationKeys: [{ KeyName: 'Special', KeyCode: 83, KeyDescription: 'Special' }],
+      }, 'normal');
+      core.startSession();
+      vi.advanceTimersByTime(10);
+      core.updateTimers();
+      vi.advanceTimersByTime(2);
+      const specialTime = Date.now();
+      vi.advanceTimersByTime(2);
+      const keyTime = Date.now();
+      vi.advanceTimersByTime(1);
+      const deleteTime = Date.now();
+      vi.advanceTimersByTime(2);
+      const escapeTime = Date.now();
+      vi.advanceTimersByTime(3);
+      core.updateTimers();
+      vi.advanceTimersByTime(5);
+      core.switchToSpecialKey('Special', specialTime);
+      core.processKey('A', 65, keyTime);
+      core.deleteLastKey(deleteTime);
+
+      const snapshot = core.snapshotSession(escapeTime);
+      expect(snapshot?.keysPressed).toEqual([]);
+      expect(snapshot?.timers).toMatchObject({ total: 0.01, first: 0.01 });
+      expect(snapshot?.specialKeyTimers.Special).toBe(0);
+      expect(core.getState().specialKeyTimers.get('Special')).toBe(0.01);
+      expect(core.getState().secondsElapsedFirst).toBe(0.01);
+    });
+
+    it('detects an automatic endpoint revealed by replaying a delayed timer switch', () => {
+      vi.useFakeTimers();
+      core.init({ ...mockSettings, DurationS: 0.01, TimerOption: 'End on Timer #2' }, mockKeyset, 'normal');
+      core.startSession();
+      vi.advanceTimersByTime(10);
+      core.updateTimers();
+      vi.advanceTimersByTime(5);
+      const switchTime = Date.now();
+      vi.advanceTimersByTime(5);
+      core.updateTimers();
+      vi.advanceTimersByTime(10);
+      core.updateTimers();
+      vi.advanceTimersByTime(10);
+      const endpoint = Date.now();
+      expect(core.updateTimers().shouldEnd).toBe(false);
+      vi.advanceTimersByTime(5);
+      core.switchTimer('Secondary', switchTime);
+      expect(core.takeReplayedAutomaticEnd()).toBe(true);
+      expect(core.takeReplayedAutomaticEnd()).toBe(false);
+      const completed = core.completeAutomatically();
+      expect(completed?.endTime).toBe(new Date(endpoint).toJSON());
+      expect(completed?.timers.second).toBe(0.03);
     });
   });
 

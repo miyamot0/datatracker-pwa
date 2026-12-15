@@ -11,6 +11,8 @@ export interface WorkerMessage {
     | 'INIT'
     | 'START_SESSION'
     | 'STOP_SESSION'
+    | 'CONFIRM_AUTO_END'
+    | 'REQUEST_END_SNAPSHOT'
     | 'SWITCH_TIMER'
     | 'SWITCH_SPECIAL_KEY'
     | 'PROCESS_KEY'
@@ -21,6 +23,8 @@ export interface WorkerMessage {
     keyset?: KeySet;
     uiPollingInterval?: SessionRecorderPolling;
     reason?: 'Completed' | 'Cancelled';
+    /** Input or snapshot time in epoch milliseconds, shared across window and worker clocks. */
+    timestamp?: number;
     timer?: 'Primary' | 'Secondary' | 'Tertiary';
     specialKeyName?: string;
     keyName?: string;
@@ -33,7 +37,16 @@ export interface WorkerMessage {
  * Typing for worker messaging (Worker --> Main)
  */
 export interface WorkerResponse {
-  type: 'TIMER_UPDATE' | 'KEY_PROCESSED' | 'SESSION_ENDED' | 'SYSTEM_EVENT' | 'KEY_DELETED' | 'HIGH_FREQ_UPDATE';
+  type:
+    | 'TIMER_UPDATE'
+    | 'KEY_PROCESSED'
+    | 'SESSION_ENDED'
+    | 'SESSION_END_SNAPSHOT'
+    | 'SESSION_END_SNAPSHOT_ERROR'
+    | 'AUTO_END_PENDING'
+    | 'SYSTEM_EVENT'
+    | 'KEY_DELETED'
+    | 'HIGH_FREQ_UPDATE';
   payload?: {
     // Timer update payload
     total?: number;
@@ -67,6 +80,9 @@ export interface WorkerResponse {
       third: number;
     };
     startTime?: string | null;
+    endTime?: string;
+    errorCode?: 'SNAPSHOT_UNAVAILABLE';
+    errorMessage?: string;
   };
   timestamp?: number;
 }

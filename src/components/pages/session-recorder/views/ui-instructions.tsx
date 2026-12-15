@@ -27,7 +27,7 @@ export default function SessionRecorderInstructions({ Evaluation, Settings, KeyS
 
         <PaddedRow label="Enter:" value="Begins the session recording" />
         <PaddedRow label="Backspace:" value="Remove the last key entered" />
-        <PaddedRow label="Escape:" value="End the current session" />
+        <PaddedRow label="Escape:" value="Review whether to end the session" />
         <PaddedRow label="Z:" value="Switch to Timer #1" />
 
         {AppSettings.TimerTwoDisplay === 'show' && <PaddedRow label="X:" value="Switch to Timer #2" />}
