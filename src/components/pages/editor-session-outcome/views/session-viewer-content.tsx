@@ -171,7 +171,14 @@ export default function SessionViewerContent({
 
         <Separator className="my-4" />
 
-        <SessionKeyList Settings={Settings} Session={ExpandedSession} />
+        {
+          // Note: I hate this, but it fixes stale key list state when switching sessions
+        }
+        <SessionKeyList
+          key={JSON.stringify([Group, Individual, Evaluation, ExpandedSession.Filename])}
+          Settings={Settings}
+          Session={ExpandedSession}
+        />
 
         <Separator className="my-4" />
 

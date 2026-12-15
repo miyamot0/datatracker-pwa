@@ -4,6 +4,16 @@ import { DataTable } from '@/components/ui/data-table-common';
 import { ApplicationSettingsTypes } from '@/types/settings/application-settings';
 import { ExpandedSavedSessionResult } from '@/lib/dtos/session-results';
 import { KeyManageType } from '@/types/timing';
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 type Props = {
   Session: ExpandedSavedSessionResult | undefined;
@@ -12,6 +22,21 @@ type Props = {
 
 export default function SessionKeyList({ Session, Settings }: Props) {
   if (!Session) return <></>;
+
+  return <SessionKeyTable key={Session.Filename} Session={Session} Settings={Settings} />;
+}
+
+function keyId(type: 'Frequency' | 'Duration', key: Pick<KeyManageType, 'KeyCode' | 'KeyDescription'>) {
+  return JSON.stringify([type, key.KeyCode, key.KeyDescription]);
+}
+
+function SessionKeyTable({ Session, Settings }: { Session: ExpandedSavedSessionResult; Settings: ApplicationSettingsTypes }) {
+  const [hiddenKeys, setHiddenKeys] = useState<Set<string>>(() => new Set());
+  const selectableKeys = [
+    ...Session.Keyset.FrequencyKeys.map((key) => ({ ...key, type: 'Frequency' as const })),
+    ...Session.Keyset.DurationKeys.map((key) => ({ ...key, type: 'Duration' as const })),
+  ];
+  const selectableIds = new Set(selectableKeys.map((key) => keyId(key.type, key)));
 
   const columns: ColumnDef<KeyManageType>[] = [
     {
@@ -32,7 +57,7 @@ export default function SessionKeyList({ Session, Settings }: Props) {
     {
       id: 'Key Type',
       accessorKey: 'KeyType',
-      header: ({ column }) => <DataTableColumnHeader column={column} title="Key Information" />,
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Key Type" />,
       cell: ({ row }) => <div>{row.original.KeyType}</div>,
     },
     {
@@ -62,7 +87,42 @@ export default function SessionKeyList({ Session, Settings }: Props) {
         columns={columns}
         limitCols
         hiddenCols={{ 'Time Into Session (min)': true }}
-        data={Session.PlottedKeys.sort((a: KeyManageType, b: KeyManageType) => a.TimeIntoSession - b.TimeIntoSession)}
+        optionalButtons={
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline">Edit Table Keys Displayed</Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="max-h-80 overflow-y-auto">
+              <DropdownMenuLabel>Toggle Table Keys</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {selectableKeys.map((key) => {
+                const id = keyId(key.type, key);
+                return (
+                  <DropdownMenuCheckboxItem
+                    key={id}
+                    checked={!hiddenKeys.has(id)}
+                    onCheckedChange={(checked) => {
+                      setHiddenKeys((previous) => {
+                        const next = new Set(previous);
+                        if (checked) next.delete(id);
+                        else next.add(id);
+                        return next;
+                      });
+                    }}
+                  >
+                    {key.type}: {key.KeyDescription} ({key.KeyName})
+                  </DropdownMenuCheckboxItem>
+                );
+              })}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        }
+        data={Session.PlottedKeys.filter(
+          (key) =>
+            (key.KeyType !== 'Frequency' && key.KeyType !== 'Duration') ||
+            !selectableIds.has(keyId(key.KeyType, key)) ||
+            !hiddenKeys.has(keyId(key.KeyType, key)),
+        ).sort((a, b) => a.TimeIntoSession - b.TimeIntoSession)}
       />
     </>
   );
