@@ -186,6 +186,18 @@ describe('processMultipleSessionDataWithKeys', () => {
     expect(results[1].session).toBe(2);
   });
 
+  it('preserves comments by input session for spreadsheets, including duplicate session numbers', () => {
+    const sessions = [
+      { ...baseSession, Comments: 'First note' },
+      { ...baseSession, Comments: 'Second note' },
+      baseSession,
+    ];
+    const results = processMultipleSessionDataWithKeys(sessions, emptyKeyset, 'Total', 'SPREADSHEET_ALL');
+    expect(results.map((result) => result.comments)).toEqual(['First note', 'Second note', '']);
+    const charts = processMultipleSessionDataWithKeys(sessions, emptyKeyset, 'Total', 'CHART_ALL');
+    expect(charts.every((result) => !('comments' in result))).toBe(true);
+  });
+
   it('maps session metadata correctly', () => {
     const [result] = processMultipleSessionDataWithKeys([baseSession], fullKeyset, 'Total');
     expect(result.session).toBe(1);

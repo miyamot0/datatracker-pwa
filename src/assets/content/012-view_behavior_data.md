@@ -37,6 +37,8 @@ Additionally, beyond system-level timers (e.g., Timer #1, Timer #2), users can e
 
 The **View Evaluation Data** page provides an option to export the data collected during the **Evaluation**. The data can be exported as a CSV file or as a JSON file. In short, the CSV file type is best for viewing the data in a spreadsheet program, while the JSON file type is best for viewing the data in a text editor or for use in a programming environment. Multiple formats are provided to ensure that the data can be used in a variety of ways.
 
+The final column of both summary tables shows each session's comments, when present. Comments are also included in CSV and JSON downloads.
+
 ### Derived Keys/Targets
 
 The Derived Key functionality provides considerable flexibility for tracking and organizing behavior and these calculations are made available across several areas of the program. These scores are calculated dynamically (i.e., on-the-fly) at the individual session level and are available in the data summary for each evaluation. This allows users to easily analyze and interpret the data collected during sessions, providing insights into behavior patterns and the effectiveness of interventions (e.g., compliance specific to select contexts/periods in a single session).

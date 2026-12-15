@@ -39,6 +39,7 @@ function processSessionData(
     timerType: options.timer.timerType,
     timerLabel: getUnifiedTimerLabel(options),
     timerDuration: getUnifiedTimerMinutes(result, options),
+    ...(options.outputFormat === 'spreadsheet' ? { comments: result.Comments ?? '' } : {}),
     frequencyKeys: [],
     durationKeys: [],
     derivedKeys: [],

@@ -59,6 +59,8 @@ function buildSpreadsheetMatrix(data: ProcessedSessionData[], formatText: (value
     headers.push(`${key.keyDescription} (Derived Rate)`);
   });
 
+  headers.push('Comments');
+
   // Build data rows
   const rows = data.map((sessionData) => {
     const row = [
@@ -91,6 +93,8 @@ function buildSpreadsheetMatrix(data: ProcessedSessionData[], formatText: (value
       row.push(key.rawValue.toString());
       row.push(key.rate?.toFixed(2) ?? NaN.toString());
     });
+
+    row.push(formatText(sessionData.comments ?? ''));
 
     return row;
   });

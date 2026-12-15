@@ -76,6 +76,7 @@ export interface ProcessedSessionData {
   timerType: UnifiedTimerType;
   timerLabel: string;
   timerDuration: number; // in minutes
+  comments?: string; // Included in spreadsheet results
 
   frequencyKeys: ProcessedKeyResult[];
   durationKeys: ProcessedKeyResult[];

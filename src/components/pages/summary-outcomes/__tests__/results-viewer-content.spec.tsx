@@ -38,17 +38,19 @@ vi.mock('@/components/ui/select', async (importOriginal) => {
 
 vi.mock('../views/view-frequency-results', () => ({
   default: ({ SessionTimer, Results }: any) => (
-    <div data-testid="freq-view">
-      freq:{SessionTimer}:{Results.map((r: any) => r.SessionSettings.Session).join(',')}
-    </div>
+    <>
+      <div data-testid="freq-view">freq:{SessionTimer}:{Results.map((r: any) => r.SessionSettings.Session).join(',')}</div>
+      <span data-testid="freq-comments">{Results.map((r: any) => r.Comments).join('|')}</span>
+    </>
   ),
 }));
 
 vi.mock('../views/view-duration-results', () => ({
   default: ({ SessionTimer, Results }: any) => (
-    <div data-testid="dur-view">
-      dur:{SessionTimer}:{Results.map((r: any) => r.SessionSettings.Session).join(',')}
-    </div>
+    <>
+      <div data-testid="dur-view">dur:{SessionTimer}:{Results.map((r: any) => r.SessionSettings.Session).join(',')}</div>
+      <span data-testid="dur-comments">{Results.map((r: any) => r.Comments).join('|')}</span>
+    </>
   ),
 }));
 
@@ -137,6 +139,25 @@ describe('ResultsViewerContent', () => {
 
     await expect.element(page.getByTestId('freq-view')).toHaveTextContent('freq:End on Timer #1:1,2');
     await expect.element(page.getByTestId('dur-view')).toHaveTextContent('dur:End on Timer #1:1,2');
+  });
+
+  it('passes matching session comments through role and schedule changes', async () => {
+    await renderPage({
+      Results: [
+        { SessionSettings: { Session: 2, Role: 'Primary' }, Comments: 'Second' },
+        { SessionSettings: { Session: 1, Role: 'Primary' }, Comments: 'First' },
+        { SessionSettings: { Session: 1, Role: 'Reliability' }, Comments: 'Reliability note' },
+      ] as any,
+    });
+
+    await expect.element(page.getByTestId('freq-comments')).toHaveTextContent('First|Second');
+    await expect.element(page.getByTestId('dur-comments')).toHaveTextContent('First|Second');
+    await page.getByRole('button', { name: 'Set Fixed Schedule' }).click();
+    await expect.element(page.getByTestId('freq-comments')).toHaveTextContent('First|Second');
+    await expect.element(page.getByTestId('dur-comments')).toHaveTextContent('First|Second');
+    await page.getByRole('button', { name: 'Set Reliability Role' }).click();
+    await expect.element(page.getByTestId('freq-comments')).toHaveTextContent('Reliability note');
+    await expect.element(page.getByTestId('dur-comments')).toHaveTextContent('Reliability note');
   });
 
   it('changes schedule to special key option and hides duration view', async () => {

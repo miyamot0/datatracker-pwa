@@ -48,7 +48,7 @@ const SavedSessionResultSchema = z.looseObject({
   TimerTwo: z.number().catch(0),
   TimerThree: z.number().catch(0),
   SpecialKeyTimers: z.record(z.string(), z.number()).catch({}),
-  Comments: z.string().optional(),
+  Comments: z.string().nullish().transform((comments) => comments ?? undefined),
 });
 
 /**

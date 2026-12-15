@@ -17,7 +17,7 @@ export function DataTable({ headings, rows, className }: DataTableProps) {
             <TableHead
               key={i}
               scope="col"
-              className={cn('whitespace-nowrap', i === 0 && 'sticky left-0 z-10')}
+              className={cn('whitespace-nowrap', i === 0 && 'sticky left-0 z-10 bg-card')}
             >
               {heading}
             </TableHead>
@@ -32,7 +32,7 @@ export function DataTable({ headings, rows, className }: DataTableProps) {
                 key={cellIndex}
                 className={cn(
                   'whitespace-nowrap',
-                  cellIndex === 0 && 'sticky left-0 z-10 group-hover:bg-muted'
+                  cellIndex === 0 && 'sticky left-0 z-10 bg-card'
                 )}
               >
                 {cell}
