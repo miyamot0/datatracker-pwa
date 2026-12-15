@@ -131,7 +131,7 @@ describe('SessionKeyList', () => {
     await expect.element(page.getByText('Recorded Event')).toBeInTheDocument();
     await expect.element(page.getByText('Key Pressed')).toBeInTheDocument();
     await expect.element(page.getByText('Timer/Schedule')).toBeInTheDocument();
-    await expect.element(page.getByText('Key Information')).toBeInTheDocument();
+    await expect.element(page.getByText('Key Type')).toBeInTheDocument();
     await expect.element(page.getByText('Time Pressed')).toBeInTheDocument();
     await expect.element(page.getByText('Time Into Session (sec)')).toBeInTheDocument();
     await expect.element(page.getByText('Time Into Session (min)')).toBeInTheDocument();

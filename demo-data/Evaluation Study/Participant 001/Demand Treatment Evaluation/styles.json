@@ -36,6 +36,8 @@
         "y": 1,
         "lineType": "dotted",
         "color": "#EB540A",
+        "name": "Aim",
+        "legendEntry": true,
         "page": "rate"
       }
     ]
@@ -70,14 +72,7 @@
         "yMax": 7
       },
       "figureTextSize": "base",
-      "hiddenKeys": [
-        "SIB",
-        "DIS",
-        "AGG",
-        "Prompt",
-        "Compliance",
-        "Comply PCT"
-      ]
+      "hiddenKeys": ["SIB", "DIS", "AGG", "Prompt", "Compliance", "Comply PCT"]
     },
     "Proportion": {
       "showTitle": true,

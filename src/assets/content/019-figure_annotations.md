@@ -48,6 +48,8 @@ Aim lines are opened from **Aesthetics**, then **Annotations**, then **Aim Lines
 - **Y:** The Y-Axis value of the line. This must be a number, and it uses the units of the figure's vertical axis (percentage on the proportion page, rate units on the rate page).
 - **Line:** Options are solid, dashed, or dotted. Dashed is the default for a new line.
 - **Color:** A color from the series palette, so an aim line can be distinguished from the data and from other aim lines.
+- **Name:** An optional label for the aim line's legend entry. If blank, an enabled entry shows only the line glyph.
+- **Legend Entry:** When checked, adds a glyph matching the line's color and style to the legend. This is independent of the key and condition legend controls and is unchecked by default.
 - **Delete:** Removes that aim line only. The delete button is shown at the end of the row.
 
 ![Image of the aim lines dialog](screenshots/aim_lines_dialog.webp 'Image of the aim lines dialog')

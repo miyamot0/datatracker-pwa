@@ -17,8 +17,10 @@ import {
   setLocalHiddenConditions,
   setLocalShowTitle,
   setLocalSingleTarget,
+  setLocalSeriesStyles,
 } from '../local_storage';
 import type { ReturnLocalStorageCache } from '../local_storage';
+import { EMPTY_SERIES_STYLES } from '../graphing/series-style';
 
 type Entry = FileEntry | FolderEntry;
 type FileEntry = { kind: 'file'; text: string };
@@ -84,6 +86,19 @@ describe('parseStylesFile', () => {
 describe('styles file round trip', () => {
   beforeEach(() => {
     localStorage.clear();
+  });
+
+  it('preserves optional aim line legend settings through the portable style file', () => {
+    const aimLines = [
+      { x1: 1, x2: 5, y: 4, lineType: 'dotted' as const, color: '#000000', name: 'Goal', legendEntry: true, page: 'rate' as const },
+      { x1: 1, x2: 5, y: 50, lineType: 'solid' as const, color: '#000000', legendEntry: true, page: 'proportion' as const },
+      { x1: 1, x2: 5, y: 2, lineType: 'dashed' as const, color: '#000000' },
+    ];
+    setLocalSeriesStyles('G', 'I', 'E', { ...EMPTY_SERIES_STYLES, aim_lines: aimLines });
+    const file = parseStylesFile(JSON.stringify(buildStylesFile('G', 'I', 'E')));
+    localStorage.clear();
+    applyStylesFile('G', 'I', 'E', file);
+    expect(buildStylesFile('G', 'I', 'E').seriesStyles?.aim_lines).toEqual(aimLines);
   });
 
   it('writes, reads, applies, and deletes styles.json beside settings.json', async () => {

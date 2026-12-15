@@ -5,6 +5,9 @@ import { describe, it, expect, vi } from 'vitest';
 import { unzipSync, zipSync } from 'fflate';
 import { DEMO_ARCHIVE_SHA256 } from '@/lib/demo-archive-hash';
 import { extractDemoArchive, fetchVerifiedDemoArchive, sha256Hex } from '@/lib/demo-archive';
+import { applyDemoStyles, loadDemoStyles } from '@/lib/demo-styles';
+import { DemoDataFolderName } from '@/lib/query-mutate';
+import { getLocalSeriesStyles } from '@/lib/local_storage';
 
 const encoder = new TextEncoder();
 
@@ -120,6 +123,16 @@ describe('extractDemoArchive', () => {
 describe('committed demo archive', () => {
   const archivePath = path.resolve('src/assets/demo/example-data.zip');
   const sourceDir = path.resolve('demo-data');
+
+  it('imports enabled named aim lines from both treatment examples', async () => {
+    const archive = new Uint8Array(fs.readFileSync(archivePath));
+    const styles = await loadDemoStyles(async () => archive);
+    applyDemoStyles(styles);
+    for (const evaluation of ['Tangible Treatment Evaluation', 'Demand Treatment Evaluation']) {
+      expect(getLocalSeriesStyles(DemoDataFolderName, 'Participant 001', evaluation).aim_lines)
+        .toEqual([expect.objectContaining({ name: 'Aim Line', legendEntry: true, page: 'rate' })]);
+    }
+  });
 
   function listSourceFiles(dir: string, prefix = ''): string[] {
     return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

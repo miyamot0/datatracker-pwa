@@ -22,7 +22,7 @@ The file holds the settings that are otherwise kept in the browser for each eval
 - Legend position, layout, and whether conditions or keys appear in the legend.
 - Keys and conditions hidden from the figure. Hidden conditions apply to all figures in the evaluation, while hidden keys are saved for each figure type (Rate or Proportion).
 - Single target display.
-- Phase change lines, aim lines, and text annotations.
+- Phase change lines, aim lines (including optional names and legend entries), and text annotations. Older aim lines without legend settings remain outside the legend.
 - Display options such as tooltips, descriptions, and connected spans.
 
 The schedule is not stored in the file. It stays as it is when a style file is read.

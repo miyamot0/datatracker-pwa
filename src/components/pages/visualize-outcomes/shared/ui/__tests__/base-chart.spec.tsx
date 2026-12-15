@@ -95,6 +95,26 @@ describe('BaseChart', () => {
     mockGetShape.mockReturnValue('circle');
   });
 
+  it.each(['rate', 'proportion'] as const)('shows only enabled aim entries for the %s page independently of other legends', async (textPage) => {
+    await render(
+      <BaseChart {...defaultProps} textPage={textPage} showKeyLegend={false} showConditionLegend={false}
+        legends={[
+          { kind: 'key', value: 'Key', color: 'black', type: 'circle' },
+          { kind: 'condition', value: 'Condition', color: 'black', type: 'circle' },
+        ]}
+        seriesStyles={{ ...EMPTY_SERIES_STYLES, aim_lines: [
+          { x1: 1, x2: 5, y: 4, lineType: 'dotted', color: '#ff0000', name: 'Rate Goal', legendEntry: true, page: 'rate' },
+          { x1: 1, x2: 5, y: 40, lineType: 'dashed', color: '#0000ff', name: 'Proportion Goal', legendEntry: true, page: 'proportion' },
+          { x1: 1, x2: 5, y: 20, lineType: 'solid', color: '#000000', legendEntry: true },
+          { x1: 1, x2: 5, y: 10, lineType: 'solid', color: '#000000', name: 'Disabled' },
+        ] }}
+      />,
+    );
+    await expect.poll(() => document.querySelectorAll('.recharts-legend-item').length).toBe(2);
+    expect(Array.from(document.querySelectorAll('.recharts-legend-item')).map((item) => item.textContent))
+      .toEqual([textPage === 'rate' ? 'Rate Goal' : 'Proportion Goal', '']);
+  });
+
   it('renders the recharts container', async () => {
     await render(<BaseChart {...defaultProps} />);
     await expect.element(page.getByText('Test Chart Title')).toBeInTheDocument();

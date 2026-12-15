@@ -117,6 +117,8 @@ export type AimLine = {
   y: number;
   lineType: PhaseLineType;
   color: string;
+  name?: string;
+  legendEntry?: boolean;
   /** Page the aim line was added on. Aim lines saved before this option have no page and appear on both pages. */
   page?: TextPage;
 };
@@ -224,7 +226,7 @@ export function isValidAimLine(value: unknown): value is AimLine {
     return false;
   }
 
-  const { x1, x2, y, lineType, color, page } = value as Partial<AimLine>;
+  const { x1, x2, y, lineType, color, name, legendEntry, page } = value as Partial<AimLine>;
 
   return (
     typeof x1 === 'number' &&
@@ -236,6 +238,8 @@ export function isValidAimLine(value: unknown): value is AimLine {
     PHASE_LINE_TYPES.includes(lineType as PhaseLineType) &&
     typeof color === 'string' &&
     color.trim() !== '' &&
+    (name === undefined || typeof name === 'string') &&
+    (legendEntry === undefined || typeof legendEntry === 'boolean') &&
     (page === undefined || TEXT_PAGES.includes(page as TextPage))
   );
 }

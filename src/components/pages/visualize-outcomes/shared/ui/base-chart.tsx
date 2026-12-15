@@ -116,6 +116,7 @@ export function BaseChart({
   const { noAnimationProps, chartMargins, xAxisConfig, yAxisStyle, labelStyle } = getChartConfiguration();
   const spacing = getChartVerticalSpacing(figureTextSize, showTitle);
   const legendPosition = LEGEND_CHART_POSITIONS[legendSettings.position];
+  const pageAimLines = getPageAimLines(seriesStyles.aim_lines, textPage);
 
   const data_set_parsed_by_condition = getUniqueSessionConditions(filteredSessions).map((condition) => ({
     name: condition,
@@ -312,7 +313,7 @@ export function BaseChart({
 
         <TextAnnotationsLayer annotations={getPageTextAnnotations(seriesStyles.text_annotations, textPage)} />
 
-        <AimLinesLayer aimLines={getPageAimLines(seriesStyles.aim_lines, textPage)} />
+        <AimLinesLayer aimLines={pageAimLines} />
 
         {showTooltip && (
           <Tooltip
@@ -343,10 +344,18 @@ export function BaseChart({
             <ChartLegendContent
               layout={legendSettings.layout}
               align={legendPosition === undefined ? 'center' : 'start'}
-              payload={legends.filter(
-                (entry) =>
-                  (entry.kind !== 'condition' || showConditionLegend) && (entry.kind !== 'key' || showKeyLegend),
-              )}
+              payload={[
+                ...legends.filter(
+                  (entry) =>
+                    (entry.kind !== 'condition' || showConditionLegend) && (entry.kind !== 'key' || showKeyLegend),
+                ),
+                ...pageAimLines.filter((line) => line.legendEntry).map((line) => ({
+                  kind: 'aimLine',
+                  value: line.name ?? '',
+                  color: line.color,
+                  lineType: line.lineType,
+                })),
+              ]}
             />
           )}
         />
