@@ -130,7 +130,7 @@ describe('committed demo archive', () => {
     applyDemoStyles(styles);
     for (const evaluation of ['Tangible Treatment Evaluation', 'Demand Treatment Evaluation']) {
       expect(getLocalSeriesStyles(DemoDataFolderName, 'Participant 001', evaluation).aim_lines)
-        .toEqual([expect.objectContaining({ name: 'Aim Line', legendEntry: true, page: 'rate' })]);
+        .toEqual([expect.objectContaining({ name: 'Aim', legendEntry: true, page: 'rate' })]);
     }
   });
 
