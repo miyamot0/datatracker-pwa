@@ -97,7 +97,7 @@ export default function SessionViewerContent({
         </div>
       </CardHeader>
 
-      <CardContent className="w-full flex flex-col gap-2">
+      <CardContent className="w-full flex flex-col gap-2 select-text">
         {ExpandedSession && (
           <div className="grid grid-cols-2 mb-6 gap-2">
             <div>
@@ -160,7 +160,7 @@ export default function SessionViewerContent({
           </div>
         )}
 
-        <Suspense fallback={<div className="h-[500px] w-full" aria-busy="true" />}>
+        <Suspense fallback={<div className="h-125 w-full" aria-busy="true" />}>
           <SessionFigure
             Session={ExpandedSession}
             PlotData={PlotObject}
