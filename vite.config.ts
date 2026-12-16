@@ -40,8 +40,8 @@ const islandPlugins: PluginOption[] = [
   deleteUnnecessaryPlugin,
 ];
 
-//const isDesktopPilot = process.env.VITE_DESKTOP_PILOT === 'true';
-const isDesktopPilot = true;
+const isDesktopPilot = process.env.VITE_DESKTOP_PILOT === 'true';
+//const isDesktopPilot = true;
 
 const hostedCspOrigins = [
   'https://datatracker.smallnstats.com',
