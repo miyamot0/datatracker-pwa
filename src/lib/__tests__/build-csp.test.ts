@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import vercel from '../../../vercel.json';
+import tauri from '../../../src-tauri/tauri.conf.json';
 
 type CspOptions = {
   policy: Record<string, string[]>;
@@ -46,6 +47,19 @@ describe('build content security policy', () => {
     const { policy, build } = await getCspOptions(true);
 
     expect(policy['script-src-elem']).toEqual(["'self'"]);
+    expect(policy['connect-src']).toEqual(["'self'", 'ipc:', 'http://ipc.localhost']);
+    expect(tauri.app.security.csp).toContain("script-src 'self'");
+    expect(tauri.app.security.csp).toContain("connect-src 'self' ipc: http://ipc.localhost");
     expect(build.sri).toBe(true);
+  });
+
+  it('selects and exposes island mode without an environment file', async () => {
+    vi.resetModules();
+    vi.stubEnv('VITE_MODE', '');
+    const { default: config } = await import('../../../vite.config.ts');
+    if (typeof config !== 'function') throw new Error('Expected Vite config function');
+    const result = await config({ command: 'build', mode: 'island', isSsrBuild: false, isPreview: false });
+    expect(result.build?.outDir).toBe('dist-island');
+    expect(result.define?.['import.meta.env.VITE_MODE']).toBe('"island"');
   });
 });

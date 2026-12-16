@@ -5,10 +5,10 @@
   xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   IgnorableNamespaces="uap uap10 rescap">
-  <Identity Name="DataTracker.Desktop" Publisher="CN=DataTracker Desktop" Version="0.5.16.0" ProcessorArchitecture="x64" />
+  <Identity Name="SmallNStats.DataTracker" Publisher="CN=6519BEF3-A617-4E8A-A545-5E978E89DA94" Version="0.5.16.0" ProcessorArchitecture="x64" />
   <Properties>
-    <DisplayName>DataTracker Desktop</DisplayName>
-    <PublisherDisplayName>DataTracker Desktop</PublisherDisplayName>
+    <DisplayName>DataTracker</DisplayName>
+    <PublisherDisplayName>Small N Stats</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
   <Dependencies>

@@ -31,7 +31,17 @@ jobs:
       - name: Install dependencies
         run: yarn install --frozen-lockfile --non-interactive
 
-      - name: Run build
+      - name: Install Chromium for hosted CSP smoke test
+        run: yarn playwright install --with-deps chromium
+
+      - name: Build and verify hosted PWA
+        run: |
+          yarn build-docker
+          yarn vitest run --project unit-tests src/lib/__tests__/build-csp.test.ts
+          yarn test:hosted-build
+          node --test scripts/__tests__/msix-version.test.mjs
+
+      - name: Build island release
         run: yarn build-island
 
       - name: Get Version

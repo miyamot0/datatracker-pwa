@@ -72,7 +72,7 @@ const basePlugins: PluginOption[] = [
       'style-src': [...cspOrigins, "'unsafe-hashes'"],
       'style-src-elem': [...cspOrigins, "'unsafe-inline'"],
       'style-src-attr': ["'unsafe-hashes'"],
-      'connect-src': [...cspOrigins],
+      'connect-src': isDesktopPilot ? [...cspOrigins, 'ipc:', 'http://ipc.localhost'] : [...cspOrigins],
       'img-src': [...cspOrigins, 'data:'],
       'font-src': [...cspOrigins],
       'worker-src': [...cspOrigins],
@@ -216,13 +216,14 @@ const basePlugins: PluginOption[] = [
 export default defineConfig(({ mode }) => {
   process.env = { ...process.env, ...loadEnv(mode, process.cwd()) };
 
-  const MODALITY: Modality = (process.env.VITE_MODE || 'base') as Modality;
+  const MODALITY: Modality = (process.env.VITE_MODE || (mode === 'island' ? 'island' : 'base')) as Modality;
 
   const plugins = MODALITY === 'island' ? islandPlugins : basePlugins;
   const base = MODALITY === 'island' ? '/' : './';
   const define = {
     BUILD_DATE: JSON.stringify(new Date().toLocaleDateString('en-US')),
     BUILD_VERSION: JSON.stringify(package_json.version),
+    'import.meta.env.VITE_MODE': JSON.stringify(MODALITY),
   };
 
   const assetsInlineLimit = MODALITY === 'island' ? Number.MAX_SAFE_INTEGER : undefined;
