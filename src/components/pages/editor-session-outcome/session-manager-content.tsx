@@ -170,7 +170,7 @@ export default function SessionManagerContent({
             <span className="font-semibold">Condition:</span> {Session.SessionSettings.Condition}
           </p>
         </div>
-        <Table>
+        <Table className="select-all">
           <TableHeader>
             <TableRow>
               <TableHead>Event</TableHead>
@@ -180,7 +180,7 @@ export default function SessionManagerContent({
               <TableHead className="flex flex-row justify-end">Action</TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody >
             {currentKeys.map((key, index) => {
               return (
                 <TableRow key={index}>
@@ -199,9 +199,8 @@ export default function SessionManagerContent({
                         onClick={() =>
                           openConfirmDialog({
                             title: 'Delete Key Press',
-                            description: `Are you sure you want to delete the key press of "${
-                              key.KeyDescription
-                            }" recorded at ${key.TimeIntoSession.toFixed(2)} seconds? This action cannot be undone.`,
+                            description: `Are you sure you want to delete the key press of "${key.KeyDescription
+                              }" recorded at ${key.TimeIntoSession.toFixed(2)} seconds? This action cannot be undone.`,
                             confirmLabel: 'Delete',
                             destructive: true,
                             onConfirm: () => setCurrentKeys((prevKeys) => prevKeys.filter((_, i) => i !== index)),

@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/breadcrumb-entries';
 import { LoadingDisplay } from '@/components/elements/suspense/loading-display';
 import { ModifiedSessionResult } from '@/types/storage';
-import { filteredSessionScoringOptions } from '@/types/schedules';
+import { DEFAULT_TIMER_SCORING_OPTION, filteredSessionScoringOptions } from '@/types/schedules';
 import { conditionQueryOptions } from '@/queries/conditions/query-conditions';
 
 import { trackSettlement } from '@/lib/settle-tracking';
@@ -162,9 +162,9 @@ function RouteComponent() {
               maxX = Math.max(...resultsFiltered.map((r) => r.SessionSettings.Session));
             }
 
-            const scoringOptions = filteredSessionScoringOptions(Settings, dynamicKeyset, true, true);
+            const scoringOptions = filteredSessionScoringOptions(Settings, dynamicKeyset, false, true, true);
             const timerMapping =
-              scoringOptions.find((i) => i.value === storedPreferences?.Schedule) ?? scoringOptions[0];
+              scoringOptions.find((i) => i.value === storedPreferences?.Schedule) ?? DEFAULT_TIMER_SCORING_OPTION;
 
             return (
               <ResultsRateVisualsPage

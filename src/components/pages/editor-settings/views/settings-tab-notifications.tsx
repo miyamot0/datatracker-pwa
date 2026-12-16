@@ -2,7 +2,7 @@ import { TabsContent } from '@/components/ui/tabs';
 import SettingsFormItemWrapper from './settings-form-item-wrapper';
 import { SettingsTabContainer } from './settings-tab-container';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ApplicationSettingsTypes, SettingsDisplayEnum } from '@/types/settings/application-settings';
+import { ApplicationSettingsTypes, SessionCommentMode, SettingsDisplayEnum } from '@/types/settings/application-settings';
 import {
   NOTIFICATION_SETTINGS_OPTIONS,
   NotificationSettingsTypes,
@@ -78,6 +78,36 @@ export function SettingsTabNotifications() {
                     {option.label}
                   </SelectItem>
                 ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </SettingsFormItemWrapper>
+
+        <SettingsFormItemWrapper
+          Label="Session Comments"
+          Description="Choose when to offer an optional comment before saving a session"
+        >
+          <Select
+            value={settings.SessionCommentMode}
+            onValueChange={(value: SessionCommentMode) => {
+              const newSettings = {
+                ...settings,
+                SessionCommentMode: value,
+              } satisfies ApplicationSettingsTypes;
+              setSettings(newSettings);
+              saveSettings(newSettings);
+
+              displayConditionalNotification(settings, 'Settings updated.', 'Settings have been saved.');
+            }}
+          >
+            <SelectTrigger className="w-full md:max-w-[250px]" aria-label="Session Comments">
+              <SelectValue placeholder="Select Session Comments" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem value="never">Never</SelectItem>
+                <SelectItem value="ended_early">When Ended Early</SelectItem>
+                <SelectItem value="always">Always</SelectItem>
               </SelectGroup>
             </SelectContent>
           </Select>

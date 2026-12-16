@@ -189,6 +189,9 @@ describe('aim line helpers', () => {
     expect(isValidAimLine({ ...valid, color: '   ' })).toBe(false);
     expect(isValidAimLine({ ...valid, page: 'rate' })).toBe(true);
     expect(isValidAimLine({ ...valid, page: 'phase' })).toBe(false);
+    expect(isValidAimLine({ ...valid, name: '', legendEntry: true })).toBe(true);
+    expect(isValidAimLine({ ...valid, name: 1 })).toBe(false);
+    expect(isValidAimLine({ ...valid, legendEntry: 'true' })).toBe(false);
   });
 
   it('returns only the aim lines for a page, including ones saved before pages existed', () => {

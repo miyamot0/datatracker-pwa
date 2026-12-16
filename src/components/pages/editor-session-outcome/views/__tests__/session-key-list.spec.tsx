@@ -5,11 +5,12 @@ import { vi, describe, it, expect } from 'vitest';
 const mockCaptureDataTableProps = vi.hoisted(() => vi.fn());
 
 vi.mock('@/components/ui/data-table-common', () => ({
-  DataTable: ({ data, columns, hiddenCols, limitCols, settings }: any) => {
+  DataTable: ({ data, columns, hiddenCols, limitCols, settings, optionalButtons }: any) => {
     mockCaptureDataTableProps({ data, columns, hiddenCols, limitCols, settings });
 
     return (
       <div data-testid="data-table">
+        {optionalButtons}
         <div data-testid="column-count">{columns.length}</div>
         {columns.map((column: any, i: number) => (
           <div key={`header-${i}`} data-testid="header-cell">
@@ -130,7 +131,7 @@ describe('SessionKeyList', () => {
     await expect.element(page.getByText('Recorded Event')).toBeInTheDocument();
     await expect.element(page.getByText('Key Pressed')).toBeInTheDocument();
     await expect.element(page.getByText('Timer/Schedule')).toBeInTheDocument();
-    await expect.element(page.getByText('Key Information')).toBeInTheDocument();
+    await expect.element(page.getByText('Key Type')).toBeInTheDocument();
     await expect.element(page.getByText('Time Pressed')).toBeInTheDocument();
     await expect.element(page.getByText('Time Into Session (sec)')).toBeInTheDocument();
     await expect.element(page.getByText('Time Into Session (min)')).toBeInTheDocument();
@@ -172,5 +173,74 @@ describe('SessionKeyList', () => {
     await render(<SessionKeyList Session={makeSession([])} Settings={defaultSettings} />);
     await expect.element(page.getByTestId('data-table')).toBeInTheDocument();
     expect(page.getByTestId('table-row').elements()).toHaveLength(0);
+  });
+
+  it('filters configured frequency and duration keys while retaining system, timing, and unmatched events', async () => {
+    const makePress = (KeyType: string, KeyDescription: string, KeyCode: number, TimeIntoSession: number) => ({
+      KeyType,
+      KeyDescription,
+      KeyCode,
+      KeyName: 'a',
+      KeyScheduleRecording: 'Primary',
+      TimePressed: Date.now(),
+      TimeIntoSession,
+    });
+    const presses = [
+      makePress('Frequency', 'Shared', 65, 6),
+      makePress('Duration', 'Shared', 65, 5),
+      makePress('System', 'Shared', 65, 4),
+      makePress('Timing', 'Shared', 65, 3),
+      makePress('Frequency', 'Historical', 65, 2),
+      makePress('Duration', 'Unconfigured', 66, 1),
+    ];
+    const session = makeSession(presses);
+    session.Keyset.FrequencyKeys = [
+      { KeyName: 'a', KeyCode: 65, KeyDescription: 'Shared' },
+      { KeyName: 'b', KeyCode: 66, KeyDescription: 'Not recorded' },
+    ];
+    session.Keyset.DurationKeys = [{ KeyName: 'a', KeyCode: 65, KeyDescription: 'Shared' }];
+    const originalOrder = [...presses];
+
+    await render(<SessionKeyList Session={session} Settings={defaultSettings} />);
+    expect(page.getByTestId('table-row').elements()).toHaveLength(6);
+    expect(presses).toEqual(originalOrder);
+
+    await page.getByRole('button', { name: 'Edit Table Keys Displayed' }).click();
+    await expect.element(page.getByRole('menuitemcheckbox', { name: 'Frequency: Not recorded (b)' }))
+      .toHaveAttribute('aria-checked', 'true');
+    await page.getByRole('menuitemcheckbox', { name: 'Frequency: Shared (a)' }).click();
+    expect(page.getByTestId('table-row').elements()).toHaveLength(5);
+    expect(mockCaptureDataTableProps.mock.calls.at(-1)?.[0].data.map((key: any) => key.KeyType))
+      .toEqual(['Duration', 'Frequency', 'Timing', 'System', 'Duration']);
+
+    await page.getByRole('button', { name: 'Edit Table Keys Displayed' }).click();
+    await page.getByRole('menuitemcheckbox', { name: 'Duration: Shared (a)' }).click();
+    expect(page.getByTestId('table-row').elements()).toHaveLength(4);
+    expect(mockCaptureDataTableProps.mock.calls.at(-1)?.[0].data.map((key: any) => key.KeyDescription))
+      .toEqual(['Unconfigured', 'Historical', 'Shared', 'Shared']);
+
+    await page.getByRole('button', { name: 'Edit Table Keys Displayed' }).click();
+    await page.getByRole('menuitemcheckbox', { name: 'Frequency: Shared (a)' }).click();
+    expect(page.getByTestId('table-row').elements()).toHaveLength(5);
+    expect(presses).toEqual(originalOrder);
+  });
+
+  it('resets table selection when the session changes', async () => {
+    const first = makeSession([{
+      KeyType: 'Frequency', KeyDescription: 'Hitting', KeyCode: 65, KeyName: 'a',
+      KeyScheduleRecording: 'Primary', TimePressed: Date.now(), TimeIntoSession: 1,
+    }]);
+    first.Keyset.FrequencyKeys = [{ KeyName: 'a', KeyCode: 65, KeyDescription: 'Hitting' }];
+    const view = await render(<SessionKeyList Session={first} Settings={defaultSettings} />);
+
+    await page.getByRole('button', { name: 'Edit Table Keys Displayed' }).click();
+    await page.getByRole('menuitemcheckbox', { name: 'Frequency: Hitting (a)' }).click();
+    expect(page.getByTestId('table-row').elements()).toHaveLength(0);
+
+    await view.rerender(<SessionKeyList Session={{ ...first, Filename: 'other.json' }} Settings={defaultSettings} />);
+    expect(page.getByTestId('table-row').elements()).toHaveLength(1);
+    await page.getByRole('button', { name: 'Edit Table Keys Displayed' }).click();
+    await expect.element(page.getByRole('menuitemcheckbox', { name: 'Frequency: Hitting (a)' }))
+      .toHaveAttribute('aria-checked', 'true');
   });
 });

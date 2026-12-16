@@ -3,6 +3,7 @@ import { page } from 'vitest/browser';
 import { vi, describe, it, expect } from 'vitest';
 import { AimLinesDialog } from '../aim-lines-dialog';
 import { EMPTY_SERIES_STYLES, type SeriesStyles } from '@/lib/graphing/series-style';
+import { useState } from 'react';
 
 const withAimLines: SeriesStyles = {
   ...EMPTY_SERIES_STYLES,
@@ -13,6 +14,31 @@ const withAimLines: SeriesStyles = {
 };
 
 describe('AimLinesDialog', () => {
+  it('saves an optional name and toggle and restores them on reopening', async () => {
+    function StatefulDialog() {
+      const [styles, setStyles] = useState(withAimLines);
+      return <AimLinesDialog page="rate" styles={styles} onChange={setStyles} />;
+    }
+
+    await render(<StatefulDialog />);
+    await page.getByRole('button', { name: 'Edit Aim Lines' }).click();
+    await page.getByLabelText('Name for aim line 1').fill('Goal');
+    await page.getByLabelText('Legend Entry for aim line 1').click();
+    await page.getByRole('button', { name: 'Done' }).click();
+    await page.getByRole('button', { name: 'Edit Aim Lines' }).click();
+    await expect.element(page.getByLabelText('Name for aim line 1')).toHaveValue('Goal');
+    await expect.element(page.getByLabelText('Legend Entry for aim line 1')).toBeChecked();
+    await page.getByLabelText('Name for aim line 1').fill('');
+    await page.getByRole('button', { name: 'Done' }).click();
+    await page.getByRole('button', { name: 'Edit Aim Lines' }).click();
+    await expect.element(page.getByLabelText('Name for aim line 1')).toHaveValue('');
+    await expect.element(page.getByLabelText('Legend Entry for aim line 1')).toBeChecked();
+    await page.getByLabelText('Legend Entry for aim line 1').click();
+    await page.getByRole('button', { name: 'Done' }).click();
+    await page.getByRole('button', { name: 'Edit Aim Lines' }).click();
+    await expect.element(page.getByLabelText('Legend Entry for aim line 1')).not.toBeChecked();
+  });
+
   it('shows an empty state when no aim lines are saved', async () => {
     await render(<AimLinesDialog page="rate" styles={EMPTY_SERIES_STYLES} onChange={vi.fn()} />);
 
@@ -27,9 +53,9 @@ describe('AimLinesDialog', () => {
 
     await expect.element(page.getByLabelText('X1 for aim line 1')).toHaveValue(1);
     await expect.element(page.getByLabelText('X2 for aim line 1')).toHaveValue(5);
-    await expect.element(page.getByLabelText('Y for aim line 1')).toHaveValue(40);
+    await expect.element(page.getByLabelText('Y for aim line 1', { exact: true })).toHaveValue(40);
     await expect.element(page.getByRole('button', { name: 'Delete aim line 1' })).toBeInTheDocument();
-    expect(page.getByLabelText('Y for aim line 2').elements()).toHaveLength(0);
+    expect(page.getByLabelText('Y for aim line 2', { exact: true }).elements()).toHaveLength(0);
   });
 
   it('deletes only the chosen aim line and keeps the other page entries', async () => {
@@ -57,7 +83,7 @@ describe('AimLinesDialog', () => {
     await render(<AimLinesDialog page="rate" styles={withAimLines} onChange={onChange} />);
 
     await page.getByRole('button', { name: 'Edit Aim Lines' }).click();
-    await page.getByLabelText('Y for aim line 1').fill('55');
+    await page.getByLabelText('Y for aim line 1', { exact: true }).fill('55');
 
     expect(onChange).toHaveBeenLastCalledWith({
       ...withAimLines,
@@ -77,7 +103,7 @@ describe('AimLinesDialog', () => {
 
     await page.getByLabelText('X1 for aim line 1').fill('2');
     await page.getByLabelText('X2 for aim line 1').fill('6');
-    await page.getByLabelText('Y for aim line 1').fill('30');
+    await page.getByLabelText('Y for aim line 1', { exact: true }).fill('30');
 
     expect(onChange).toHaveBeenLastCalledWith({
       ...EMPTY_SERIES_STYLES,
@@ -93,7 +119,7 @@ describe('AimLinesDialog', () => {
     await page.getByRole('button', { name: 'Add Aim Line' }).click();
     await page.getByLabelText('X1 for aim line 1').fill('1e999');
     await page.getByLabelText('X2 for aim line 1').fill('6');
-    await page.getByLabelText('Y for aim line 1').fill('30');
+    await page.getByLabelText('Y for aim line 1', { exact: true }).fill('30');
 
     expect(onChange).toHaveBeenLastCalledWith({ ...EMPTY_SERIES_STYLES, aim_lines: [] });
   });
@@ -123,7 +149,7 @@ describe('AimLinesDialog', () => {
     await render(<AimLinesDialog page="rate" styles={samePage} onChange={onChange} />);
 
     await page.getByRole('button', { name: 'Edit Aim Lines' }).click();
-    await page.getByLabelText('Y for aim line 1').fill('55');
+    await page.getByLabelText('Y for aim line 1', { exact: true }).fill('55');
 
     expect(onChange).toHaveBeenLastCalledWith({
       ...samePage,

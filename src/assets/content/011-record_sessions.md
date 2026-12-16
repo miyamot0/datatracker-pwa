@@ -13,9 +13,17 @@ The **Session Recorder** page is the main interface for actively collecting data
 
 ### Beginning and Ending the Session
 
-The session will begin when the data collector presses the 'Enter' key, which activates all the parameters configured in the **Session Designer**. That is, pressing 'Enter' will start the session timer and prepare the interface for data collection. The **Session Recorder** page will then display the current session status, including the active timers and any ongoing behaviors being recorded. Once the session has begun, the data collector can start recording behavior. The session will continue until the user presses the 'Escape' key or until the termination criteria set in the **Session Designer** are met (e.g., after 300s of total session time).
+The session will begin when the data collector presses the 'Enter' key, which activates all the parameters configured in the **Session Designer**. That is, pressing 'Enter' will start the session timer and prepare the interface for data collection. The **Session Recorder** page will then display the current session status, including the active timers and any ongoing behaviors being recorded. Once the session has begun, the data collector can start recording behavior. The session continues until the user chooses to end it early or the termination criteria set in the **Session Designer** are met (e.g., after 300s of total session time).
 
-The session can be terminated via either some planned criteria (e.g., based on session time) or some other unplanned criteria (e.g., some need to terminate the session earlier than usual). Users can press the 'Escape' key at any time to end the session immediately. This action will stop all timers and prompt the data collector to decide whether to keep or discard the recorded data. If the user chooses to keep the data, it will be saved in the **Evaluation** folder for later analysis; if not, all recorded data will be discarded, and no further data will be collected from that point onward.
+The session can be terminated via planned criteria or ended early by pressing 'Escape'. The prompt offers **Save Results**, **Discard**, and **Resume**. Saving keeps the data and timer values from the moment Escape was pressed; discarding returns to the overview without saving. Resume, closing the prompt, pressing Escape again, or clicking outside it continues the session. While the prompt is open, Total and the active timer continue, as do any active duration behaviors, but behavior and timer-switch keys are not recorded. If the automatic limit is reached while the prompt is open, choosing Resume or dismissing it selects the automatically completed session for saving; Save Results still uses the earlier Escape-time snapshot.
+
+In **Application Settings → Notifications → Session Comments**, choose when to add an optional comment before saving:
+
+- **Never** does not show a comment box.
+- **When Ended Early** (the default, including for existing installations) shows a comment box in the early-end prompt.
+- **Always** shows a comment box for early saves and prompts for a comment when a session completes automatically. Select **Save Results** to continue; leaving the comment blank is allowed.
+
+Comments are saved with the selected session result. Discarding a session never saves its comment, and resuming a session clears the draft. If the session completes while the early-end prompt is open, the setting applies to the result chosen: saving the earlier snapshot treats it as an early session, while resuming selects the completed session. With **Always**, a draft carries over to the completed-session prompt; with **When Ended Early**, it is not saved with the completed session.
 
 ### Recording Behavioral Targets
 
@@ -34,8 +42,6 @@ When a session is under way, the active timer is highlighted in the **Session Me
 ### Procedures for Terminating Session
 
 The session concludes when the predefined termination criteria are met, as set in the **Session Designer**. This could occur when the 'Total Time' reaches the session duration limit (i.e., time independent of specific timers uses), or when any of the specific timers (e.g., Timer #1) meets the specified criteria. For example, if the session is set to end after 10 minutes for Timer #1, the session will automatically conclude when Timer #1 hits 600 seconds. Alternatively, in the case that session time is open-ended, the session can be concluded at any time; however, the user must indicate that they wish to _keep_ a 'partial' session and its data (i.e., to confirm the data is a representative sample).
-
-![Image of DataTracker prompt shown when a session is ended early](screenshots/session_recorder_end_prompt.webp 'Image of DataTracker prompt shown when a session is ended early')
 
 ## Summary and Overview
 

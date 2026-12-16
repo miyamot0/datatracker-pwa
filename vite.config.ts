@@ -8,7 +8,6 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
 import csp from 'vite-plugin-csp-guard';
 import { deleteUnnecessaryPlugin } from './scripts/plugins/delete-unnecessary-files.ts';
-import { scrubIslandHtmlPlugin } from './scripts/plugins/scrub-island-html.ts';
 import { inlineWorkersPlugin } from './scripts/plugins/inline-workers.ts';
 import { prerenderDocsPlugin } from './scripts/plugins/prerender-docs.ts';
 
@@ -32,7 +31,6 @@ const islandPlugins: PluginOption[] = [
   tailwindcss(),
   prerenderDocsPlugin,
   inlineWorkersPlugin,
-  scrubIslandHtmlPlugin,
   viteSingleFile({
     removeViteModuleLoader: true,
     overrideConfig: {
@@ -41,6 +39,16 @@ const islandPlugins: PluginOption[] = [
   }),
   deleteUnnecessaryPlugin,
 ];
+
+//const isDesktopPilot = process.env.VITE_DESKTOP_PILOT === 'true';
+const isDesktopPilot = true;
+
+const hostedCspOrigins = [
+  'https://datatracker.smallnstats.com',
+  'https://datatracker-testing.smallnstats.com',
+  'https://datatracker-experimental.smallnstats.com',
+];
+const cspOrigins = isDesktopPilot ? ["'self'"] : hostedCspOrigins;
 
 const basePlugins: PluginOption[] = [
   tanstackRouter({
@@ -56,26 +64,29 @@ const basePlugins: PluginOption[] = [
       outlierSupport: ['tailwind'],
     },
     policy: {
-      'default-src': ["'self'"],
-      'script-src': ["'self'"],
-      'script-src-elem': ["'self'"],
-      'style-src': ["'self'", "'unsafe-hashes'"],
-      'style-src-elem': ["'self'", "'unsafe-inline'"],
+      'default-src': [...cspOrigins],
+      'script-src': [...cspOrigins],
+      'script-src-elem': isDesktopPilot ? cspOrigins : [...cspOrigins, "'strict-dynamic'"],
+      'script-src-attr': ["'none'"],
+      'style-src': [...cspOrigins, "'unsafe-hashes'"],
+      'style-src-elem': [...cspOrigins, "'unsafe-inline'"],
       'style-src-attr': ["'unsafe-hashes'"],
-      'connect-src': ["'self'"],
-      'img-src': ["'self'", 'data:', 'https:'],
-      'font-src': ["'self'"],
-      'worker-src': ["'self'"],
-      'manifest-src': ["'self'"],
-      'base-uri': ["'self'"],
-      'form-action': ["'self'"],
+      'connect-src': [...cspOrigins],
+      'img-src': [...cspOrigins, 'data:'],
+      'font-src': [...cspOrigins],
+      'worker-src': [...cspOrigins],
+      'manifest-src': [...cspOrigins],
+      'base-uri': ["'none'"],
+      'frame-src': ["'none'"],
+      'form-action': ["'none'"],
     },
     build: {
+      override: true,
       sri: true,
     },
   }),
   VitePWA({
-    disable: process.env.NODE_ENV !== 'production',
+    disable: isDesktopPilot || process.env.NODE_ENV !== 'production',
     registerType: 'autoUpdate',
     showMaximumFileSizeToCacheInBytesWarning: false,
     devOptions: {

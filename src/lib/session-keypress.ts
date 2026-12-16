@@ -74,7 +74,6 @@ export function handleWorkerMessage(
     mutateSettings,
     history,
     displayConditionalNotification,
-    confirmEndedEarly,
     setRunningState,
     setStartTime,
     wakelockRef,
@@ -85,6 +84,7 @@ export function handleWorkerMessage(
     scheduleUIUpdate,
     setKeysPressed,
     activeTimerRef,
+    comments,
   }: {
     Group: string;
     Individual: string;
@@ -130,8 +130,6 @@ export function handleWorkerMessage(
       duration?: number,
       isError?: boolean,
     ) => void;
-    /** Resolves true to save a session that ended early, false to discard it */
-    confirmEndedEarly: () => Promise<boolean>;
     setRunningState: Dispatch<SetStateAction<RunningStateOptions>>;
     setStartTime: Dispatch<SetStateAction<Date | null>>;
     wakelockRef: MutableRefObject<WakeLockSentinel | undefined>;
@@ -142,6 +140,7 @@ export function handleWorkerMessage(
     scheduleUIUpdate: () => void;
     setKeysPressed: Dispatch<SetStateAction<KeyManageType[]>>;
     activeTimerRef: MutableRefObject<TimerSetting>;
+    comments?: string;
   },
 ) {
   const { type, payload } = event.data;
@@ -250,6 +249,15 @@ export function handleWorkerMessage(
     case 'SESSION_ENDED':
       if (payload) {
         const sessionEndPayload = payload as SessionEndedPayload;
+        const finalTimer = sessionEndPayload.systemKeysPressed.at(-2);
+        if (finalTimer?.ScheduleIndicator === 'End') {
+          const schedule = finalTimer.KeyScheduleRecording;
+          if (schedule === 'Primary' || schedule === 'Secondary' || schedule === 'Tertiary' || schedule === 'Special') {
+            activeTimerRef.current = schedule;
+            activeSpecialKey.current = schedule === 'Special' ? finalTimer.KeyName : null;
+          }
+        }
+        setKeysPressed(sessionEndPayload.keysPressed);
         specialKeyTimers.current = sessionEndPayload.specialKeyTimers || {};
         pendingTimerUpdate.current = getFinalTimerPayload(sessionEndPayload);
         scheduleUIUpdate();
@@ -257,7 +265,6 @@ export function handleWorkerMessage(
         handleSessionEnded(payload as SessionEndedPayload, {
           history,
           displayConditionalNotification,
-          confirmEndedEarly,
           setRunningState,
           setStartTime,
           ApplicationSettings,
@@ -271,6 +278,7 @@ export function handleWorkerMessage(
           Evaluation,
           Handle,
           Settings,
+          comments,
         });
       }
       break;
@@ -298,11 +306,11 @@ export async function handleSessionEnded(
     mutateSettings,
     history,
     displayConditionalNotification,
-    confirmEndedEarly,
     setRunningState,
     setStartTime,
     wakelockRef,
     endingProcessedRef,
+    comments,
   }: {
     Group: string;
     Individual: string;
@@ -348,11 +356,11 @@ export async function handleSessionEnded(
       duration?: number,
       isError?: boolean,
     ) => void;
-    confirmEndedEarly: () => Promise<boolean>;
     setRunningState: Dispatch<SetStateAction<RunningStateOptions>>;
     setStartTime: Dispatch<SetStateAction<Date | null>>;
     wakelockRef: MutableRefObject<WakeLockSentinel | undefined>;
     endingProcessedRef: MutableRefObject<boolean>;
+    comments?: string;
   },
 ) {
   const {
@@ -373,22 +381,13 @@ export async function handleSessionEnded(
 
   const save_output = async () => {
     if (!sessionStartTime) throw new Error('No start time found.');
+    if (!payload.endTime || !Number.isFinite(Date.parse(payload.endTime))) throw new Error('Invalid session end time.');
 
     setRunningState(reason);
     const ended_early = reason === 'Cancelled';
     const sessionStart = new Date(sessionStartTime);
-    const sessionEnd = new Date().toJSON();
+    const sessionEnd = payload.endTime;
     setStartTime(sessionStart);
-
-    if (ended_early) {
-      const confirm_save = await confirmEndedEarly();
-
-      if (confirm_save === false) {
-        history.go(-1);
-
-        return;
-      }
-    }
 
     const sessionFileToSave = {
       SessionSettings: Settings,
@@ -404,6 +403,7 @@ export async function handleSessionEnded(
       TimerTwo: timers.second,
       TimerThree: timers.third,
       SpecialKeyTimers: specialKeyTimers || {},
+      ...(comments ? { Comments: comments } : {}),
     } satisfies SavedSessionResult;
 
     if (wakelockRef.current) wakelockRef.current.release();
@@ -506,14 +506,19 @@ export async function handleSessionEnded(
  *
  * @param timer - The timer to switch to, which can be 'Primary', 'Secondary', or 'Tertiary'.
  * @param workerRef - A reference to the web worker handling the session recording.
+ * @param timestamp - Optional input time in epoch milliseconds for worker-side replay.
  * @returns void
  */
-export function switchTimer(timer: 'Primary' | 'Secondary' | 'Tertiary', workerRef: MutableRefObject<Worker | null>) {
+export function switchTimer(
+  timer: 'Primary' | 'Secondary' | 'Tertiary',
+  workerRef: MutableRefObject<Worker | null>,
+  timestamp?: number,
+) {
   if (!workerRef.current) return;
 
   const message: WorkerMessage = {
     type: 'SWITCH_TIMER',
-    payload: { timer },
+    payload: timestamp === undefined ? { timer } : { timer, timestamp },
   };
   workerRef.current.postMessage(message);
 }
@@ -523,14 +528,19 @@ export function switchTimer(timer: 'Primary' | 'Secondary' | 'Tertiary', workerR
  *
  * @param keyName - The name of the special key timer to switch to, which should correspond to a key defined in the Keyset's SpecialDurationKeys.
  * @param workerRef - A reference to the web worker handling the session recording.
+ * @param timestamp - Optional input time in epoch milliseconds for worker-side replay.
  * @returns void
  */
-export function switchToSpecialKey(keyName: string, workerRef: MutableRefObject<Worker | null>) {
+export function switchToSpecialKey(
+  keyName: string,
+  workerRef: MutableRefObject<Worker | null>,
+  timestamp?: number,
+) {
   if (!workerRef.current) return;
 
   const message: WorkerMessage = {
     type: 'SWITCH_SPECIAL_KEY',
-    payload: { specialKeyName: keyName },
+    payload: timestamp === undefined ? { specialKeyName: keyName } : { specialKeyName: keyName, timestamp },
   };
   workerRef.current.postMessage(message);
 }
@@ -552,8 +562,10 @@ export function SessionProcessKeypress(
     endingProcessedRef,
     wakelockRef,
     setStartTime,
-    keysPressed,
     history,
+    conclusionPendingRef,
+    requestConclusion,
+    sessionFinishedRef,
   }: {
     ApplicationSettings: ApplicationSettingsTypes;
     Keyset: KeySet;
@@ -563,11 +575,16 @@ export function SessionProcessKeypress(
     wakelockRef: MutableRefObject<WakeLockSentinel | undefined>;
 
     setStartTime: Dispatch<SetStateAction<Date | null>>;
-    keysPressed: KeyManageType[];
     history: RouterHistory;
+    conclusionPendingRef: MutableRefObject<boolean>;
+    requestConclusion: (timestamp: number) => void;
+    sessionFinishedRef: MutableRefObject<boolean>;
   },
 ) {
   if (ev.repeat) return;
+
+  if (conclusionPendingRef.current) return;
+  if (endingProcessedRef.current && runningState === 'Started') return;
 
   // A confirmation dialog owns the keyboard while an early-ended session awaits a save/discard decision
   if (runningState === 'Cancelled') return;
@@ -598,7 +615,7 @@ export function SessionProcessKeypress(
             const sentinel = await navigator.wakeLock.request('screen');
 
             // Session may have ended while the request was pending
-            if (endingProcessedRef.current) {
+            if (endingProcessedRef.current || sessionFinishedRef.current) {
               await sentinel.release();
             } else {
               wakelockRef.current = sentinel;
@@ -629,30 +646,29 @@ export function SessionProcessKeypress(
 
   if (!workerRef.current) return;
 
+  const now = performance.now();
+  const eventTime = Number.isFinite(ev.timeStamp) && ev.timeStamp >= 0 && ev.timeStamp <= now ? ev.timeStamp : now;
+  const timestamp = performance.timeOrigin + eventTime;
   if (ev.key === 'Escape') {
-    const message: WorkerMessage = {
-      type: 'STOP_SESSION',
-      payload: { reason: 'Cancelled' },
-    };
-    workerRef.current.postMessage(message);
+    requestConclusion(timestamp);
     return;
   }
 
   if (ev.key === 'z') {
     // Allow switch to Primary from any current state
-    switchTimer('Primary', workerRef);
+    switchTimer('Primary', workerRef, timestamp);
     return;
   }
 
   if (ev.key === 'x' && ApplicationSettings.TimerTwoDisplay === 'show') {
     // Allow switch to Secondary from any current state
-    switchTimer('Secondary', workerRef);
+    switchTimer('Secondary', workerRef, timestamp);
     return;
   }
 
   if (ev.key === 'c' && ApplicationSettings.TimerThreeDisplay === 'show') {
     // Allow switch to Tertiary from any current state
-    switchTimer('Tertiary', workerRef);
+    switchTimer('Tertiary', workerRef, timestamp);
     return;
   }
 
@@ -663,16 +679,15 @@ export function SessionProcessKeypress(
 
     if (matchingSpecialKey) {
       // Switch to special key timer
-      switchToSpecialKey(matchingSpecialKey.KeyName, workerRef);
+      switchToSpecialKey(matchingSpecialKey.KeyName, workerRef, timestamp);
       return;
     }
   }
 
   if (ev.key === 'Backspace' || ev.key === 'Delete') {
-    if (keysPressed.length === 0) return;
-
     const message: WorkerMessage = {
       type: 'DELETE_LAST_KEY',
+      payload: { timestamp },
     };
     workerRef.current.postMessage(message);
     return;
@@ -684,6 +699,7 @@ export function SessionProcessKeypress(
     payload: {
       keyName: ev.key,
       keyCode: ev.keyCode,
+      timestamp,
     },
   };
   workerRef.current.postMessage(message);

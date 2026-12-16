@@ -36,4 +36,5 @@ export type SessionEndedPayload = {
   };
   specialKeyTimers: Record<string, number>;
   startTime: string | null;
+  endTime: string;
 };

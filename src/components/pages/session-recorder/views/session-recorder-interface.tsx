@@ -11,7 +11,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { mutationSettingsParams } from '@/queries/session/mutate-session-params';
 import { useRouter } from '@tanstack/react-router';
 import { mutationSettingsOutcomes } from '@/queries/outcomes/mutate-session-outcomes';
-import { TimerUpdatePayload } from '@/workers/timing/types/session-recorder-worker-payloads';
+import { SessionEndedPayload, TimerUpdatePayload } from '@/workers/timing/types/session-recorder-worker-payloads';
 import { WorkerMessage, WorkerResponse } from '@/workers/timing/types/session-recorder-worker-messaging';
 import { ApplicationSettingsTypes } from '@/types/settings/application-settings';
 import SessionRecorderFrequencyTallies from './ui-counts-frequency';
@@ -22,7 +22,9 @@ import { formatTimeOfDay } from '@/lib/time';
 import { handleMessageChannel, handleWorkerMessage, SessionProcessKeypress } from '@/lib/session-keypress';
 import { RunningStateOptions } from '@/types/session';
 import { cn } from '@/lib/utils';
-import { useConfirmDialog } from '@/components/dialogs/use-confirm-dialog';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Textarea } from '@/components/ui/textarea';
 
 type Props = {
   Group: string;
@@ -32,6 +34,14 @@ type Props = {
   Settings: SavedSettings;
   Handle: FileSystemDirectoryHandle;
   ApplicationSettings: ApplicationSettingsTypes;
+};
+
+type Conclusion = {
+  snapshot?: SessionEndedPayload;
+  completed?: SessionEndedPayload;
+  decision?: 'save' | 'discard' | 'resume';
+  snapshotFailed?: boolean;
+  comment?: string;
 };
 
 export default function SessionRecorderInterface({
@@ -79,25 +89,18 @@ export default function SessionRecorderInterface({
     },
   });
 
-  const { openConfirmDialog, confirmDialog } = useConfirmDialog();
-
-  // Like this better, cleaner and more predictable dialog (prev instructions were awful)
-  const confirmEndedEarly = useCallback(
-    () =>
-      new Promise<boolean>((resolve) =>
-        openConfirmDialog({
-          title: 'Session ended early',
-          description:
-            'This session was terminated early. Save the results, or discard the session and return to the session overview to re-attempt it.',
-          confirmLabel: 'Save Results',
-          cancelLabel: 'Discard',
-          autoFocusConfirm: true,
-          onConfirm: () => resolve(true),
-          onCancel: () => resolve(false),
-        }),
-      ),
-    [openConfirmDialog],
-  );
+  const [conclusionOpen, setConclusionOpen] = useState(false);
+  const [completionOpen, setCompletionOpen] = useState(false);
+  const [comment, setComment] = useState('');
+  const [snapshotUnavailable, setSnapshotUnavailable] = useState(false);
+  const commentRef = useRef('');
+  const commentModeRef = useRef(ApplicationSettings.SessionCommentMode);
+  commentModeRef.current = ApplicationSettings.SessionCommentMode;
+  const conclusionPendingRef = useRef(false);
+  const conclusionRef = useRef<Conclusion | null>(null);
+  const completedPromptRef = useRef<SessionEndedPayload | null>(null);
+  const sessionFinishedRef = useRef(false);
+  const finalizeRef = useRef<((payload: SessionEndedPayload, comments?: string) => void) | null>(null);
 
   // Timer state managed by worker, but we keep refs for UI updates
   const secondsElapsedTotal = useRef<number>(0);
@@ -120,6 +123,97 @@ export default function SessionRecorderInterface({
   const [, setStartTime] = useState<Date | null>(null);
   const activeTimerRef = useRef<TimerSetting>('Stopped');
   const [, forceUpdate] = useState({});
+
+  const updateComment = useCallback((value: string) => {
+    commentRef.current = value;
+    setComment(value);
+  }, []);
+
+  const finishResult = useCallback((result: SessionEndedPayload, draft?: string) => {
+    const mode = commentModeRef.current;
+    if (result.reason === 'Completed' && mode === 'always') {
+      completedPromptRef.current = result;
+      conclusionPendingRef.current = true;
+      updateComment(draft ?? '');
+      setCompletionOpen(true);
+      return;
+    }
+
+    const comments = result.reason === 'Cancelled' && (mode === 'ended_early' || mode === 'always')
+      && draft?.trim() ? draft : undefined;
+    finalizeRef.current?.(result, comments);
+    conclusionPendingRef.current = false;
+    updateComment('');
+  }, [updateComment]);
+
+  /**
+   * Applies a pending decision once its required snapshot or completion is available.
+   * Resume leaves the worker running unless automatic completion already occurred.
+   */
+  const resolveConclusion = useCallback(() => {
+    const pending = conclusionRef.current;
+    if (!pending?.decision) return;
+    if (pending.decision === 'save' && !pending.snapshot) return;
+    if (pending.decision === 'resume' && !pending.snapshot && !pending.snapshotFailed) return;
+
+    conclusionRef.current = null;
+    if (pending.decision === 'resume' && !pending.completed) {
+      conclusionPendingRef.current = false;
+      updateComment('');
+      return;
+    }
+
+    if (pending.decision === 'discard') {
+      endingProcessedRef.current = true;
+      sessionFinishedRef.current = true;
+      workerRef.current?.postMessage({ type: 'STOP_SESSION', payload: { reason: 'Cancelled' } } satisfies WorkerMessage);
+      if (wakelockRef.current) void wakelockRef.current.release();
+      wakelockRef.current = undefined;
+      history.go(-1);
+      return;
+    }
+
+    const result = pending.decision === 'save' ? pending.snapshot : pending.completed;
+    if (result) {
+      if (!pending.completed) {
+        sessionFinishedRef.current = true;
+        workerRef.current?.postMessage({ type: 'STOP_SESSION', payload: { reason: 'Cancelled' } } satisfies WorkerMessage);
+      }
+      finishResult(result, pending.comment);
+    }
+  }, [finishResult, history, updateComment]);
+
+  /** Records one dialog decision and defers resolution until dismissal has begun. */
+  const chooseConclusion = useCallback((decision: Conclusion['decision']) => {
+    const pending = conclusionRef.current;
+    if (!pending || pending.decision) return;
+    pending.decision = decision;
+    pending.comment = commentRef.current;
+    setConclusionOpen(false);
+    // Let the dialog finish dismissing before allowing recorder input again.
+    queueMicrotask(resolveConclusion);
+  }, [resolveConclusion]);
+
+  /** Gates recorder input and requests a snapshot at the Escape time in epoch milliseconds. */
+  const requestConclusion = useCallback((timestamp: number) => {
+    if (conclusionPendingRef.current || !workerRef.current) return;
+    conclusionPendingRef.current = true;
+    conclusionRef.current = {};
+    updateComment('');
+    setSnapshotUnavailable(false);
+    setConclusionOpen(true);
+    workerRef.current.postMessage({ type: 'REQUEST_END_SNAPSHOT', payload: { timestamp } } satisfies WorkerMessage);
+  }, [updateComment]);
+
+  const saveCompleted = useCallback(() => {
+    const result = completedPromptRef.current;
+    if (!result) return;
+    completedPromptRef.current = null;
+    setCompletionOpen(false);
+    finalizeRef.current?.(result, commentRef.current.trim() ? commentRef.current : undefined);
+    conclusionPendingRef.current = false;
+    updateComment('');
+  }, [updateComment]);
 
   // Experimental: Pool all worker updates, since we only need one update within in frame  
   const scheduleUIUpdate = () => {
@@ -153,7 +247,6 @@ export default function SessionRecorderInterface({
     history,
     mutateSessionOutcomes,
     mutateSettings,
-    confirmEndedEarly,
   });
 
   useEffect(() => {
@@ -166,14 +259,8 @@ export default function SessionRecorderInterface({
       history,
       mutateSessionOutcomes,
       mutateSettings,
-      confirmEndedEarly,
     };
   });
-
-  // Lazy load dialogs, probably not even worth it tho
-  useEffect(() => {
-    void import('@/components/dialogs/confirm-dialog');
-  }, []);
 
   // Initialize worker and handle cleanup
   useEffect(() => {
@@ -196,15 +283,17 @@ export default function SessionRecorderInterface({
 
     workerRef.current.postMessage(initMessage);
 
-    messageChannelRef.current.port1.onmessage = (event: MessageEvent<WorkerResponse>) =>
+    messageChannelRef.current.port1.onmessage = (event: MessageEvent<WorkerResponse>) => {
+      if (endingProcessedRef.current || conclusionRef.current?.completed || completedPromptRef.current) return;
       handleMessageChannel(event, {
         pendingTimerUpdate,
         specialKeyTimers,
         activeSpecialKey,
         scheduleUIUpdate,
       });
+    };
 
-    workerRef.current.onmessage = (event: MessageEvent<WorkerResponse>) =>
+    const dispatchMessage = (event: MessageEvent<WorkerResponse>, comments?: string) =>
       handleWorkerMessage(event, {
         ...latestProps.current,
         displayConditionalNotification,
@@ -220,7 +309,104 @@ export default function SessionRecorderInterface({
         scheduleUIUpdate,
         setKeysPressed,
         activeTimerRef,
+        comments,
       });
+
+    finalizeRef.current = (payload, comments) => {
+      pendingTimerUpdate.current = null;
+      dispatchMessage({ data: { type: 'SESSION_ENDED', payload } } as MessageEvent<WorkerResponse>, comments);
+    };
+
+    workerRef.current.onmessage = (event: MessageEvent<WorkerResponse>) => {
+      const { type, payload } = event.data;
+      if (endingProcessedRef.current) return;
+      if (completedPromptRef.current) return;
+      if (type === 'AUTO_END_PENDING') {
+        workerRef.current?.postMessage({ type: 'CONFIRM_AUTO_END' } satisfies WorkerMessage);
+        return;
+      }
+      const pending = conclusionRef.current;
+      if (type === 'SESSION_ENDED' && payload?.reason === 'Completed') {
+        sessionFinishedRef.current = true;
+        if (wakelockRef.current) void wakelockRef.current.release();
+        wakelockRef.current = undefined;
+      }
+      if (type === 'SESSION_END_SNAPSHOT') {
+        if (pending && payload) {
+          pending.snapshot = payload as SessionEndedPayload;
+          setSnapshotUnavailable(false);
+          resolveConclusion();
+        }
+        return;
+      }
+      if (type === 'SESSION_END_SNAPSHOT_ERROR' && pending) {
+        pending.snapshotFailed = true;
+        if (pending.completed) {
+          pending.snapshot = pending.completed;
+          displayConditionalNotification(
+            latestProps.current.ApplicationSettings,
+            'Session already completed',
+            'The session reached its endpoint before Escape. Save Results will save the completed session.',
+            Infinity,
+            true,
+          );
+        } else {
+          setSnapshotUnavailable(true);
+          if (pending.decision === 'save') {
+            pending.decision = undefined;
+            setConclusionOpen(true);
+          }
+          displayConditionalNotification(
+            latestProps.current.ApplicationSettings,
+            'Session snapshot unavailable',
+            'The early result could not be captured. Resume or discard the session.',
+            Infinity,
+            true,
+          );
+        }
+        resolveConclusion();
+        return;
+      }
+      if (type === 'SESSION_ENDED' && pending && payload) {
+        pending.completed = payload as SessionEndedPayload;
+        if (pending.snapshotFailed) {
+          pending.snapshot = pending.completed;
+          setSnapshotUnavailable(false);
+          displayConditionalNotification(
+            latestProps.current.ApplicationSettings,
+            'Session completed',
+            'The early snapshot was unavailable. Save Results will save the completed session.',
+            Infinity,
+            true,
+          );
+        }
+        resolveConclusion();
+        return;
+      }
+      if (type === 'SESSION_ENDED' && payload?.reason === 'Completed' && commentModeRef.current === 'always') {
+        finishResult(payload as SessionEndedPayload);
+        return;
+      }
+      dispatchMessage(event);
+    };
+
+    workerRef.current.onerror = () => {
+      if (conclusionRef.current) {
+        conclusionRef.current.decision = undefined;
+        if (!conclusionRef.current.snapshot) {
+          conclusionRef.current.snapshotFailed = true;
+          setSnapshotUnavailable(true);
+        }
+        setConclusionOpen(true);
+      }
+      displayConditionalNotification(
+        latestProps.current.ApplicationSettings,
+        'Recorder error',
+        'The session recorder encountered an error. Session data may not be recoverable.',
+        Infinity,
+        true,
+      );
+    };
 
     // Cleanup worker on unmount
     return () => {
@@ -229,6 +415,9 @@ export default function SessionRecorderInterface({
       }
       messageChannelRef.current?.port1.close();
       messageChannelRef.current = null;
+      finalizeRef.current = null;
+      conclusionRef.current = null;
+      completedPromptRef.current = null;
       workerRef.current?.terminate();
       workerRef.current = null;
       if (wakelockRef.current) {
@@ -236,7 +425,7 @@ export default function SessionRecorderInterface({
         wakelockRef.current = undefined;
       }
     };
-  }, [Settings, Keyset, ApplicationSettings.RecorderPolling]);
+  }, [Settings, Keyset, ApplicationSettings.RecorderPolling, finishResult, resolveConclusion]);
 
   useEventListener('keydown', (ev: React.KeyboardEvent<HTMLElement>) =>
     SessionProcessKeypress(ev, {
@@ -244,11 +433,13 @@ export default function SessionRecorderInterface({
       workerRef,
       setStartTime,
       ApplicationSettings,
-      keysPressed,
       Keyset,
       endingProcessedRef,
       wakelockRef,
       history,
+      conclusionPendingRef,
+      sessionFinishedRef,
+      requestConclusion,
     }),
   );
 
@@ -331,7 +522,55 @@ export default function SessionRecorderInterface({
   return (
     <div className="flex flex-col w-full gap-4">
       {HeaderComponent}
-      {confirmDialog}
+      <Dialog open={conclusionOpen} onOpenChange={(open) => { if (!open) chooseConclusion('resume'); }}>
+        <DialogContent
+          onEscapeKeyDown={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            chooseConclusion('resume');
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>End Session?</DialogTitle>
+            <DialogDescription>
+              Timers and active durations continue while this dialog is open, but keys are not recorded. Save Results keeps the data as of the first Escape, Resume continues the session, Discard deletes it. If the session reaches its limit, Resume continues with the completed session.
+            </DialogDescription>
+          </DialogHeader>
+          {(ApplicationSettings.SessionCommentMode === 'ended_early' || ApplicationSettings.SessionCommentMode === 'always') && (
+            <div className="grid gap-2">
+              <label htmlFor="early-session-comment">Comment (optional)</label>
+              <Textarea id="early-session-comment" value={comment} onChange={(event) => updateComment(event.target.value)} />
+            </div>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => chooseConclusion('resume')}>Resume</Button>
+            <Button type="button" variant="destructive" onClick={() => chooseConclusion('discard')}>Discard</Button>
+            <Button type="button" disabled={snapshotUnavailable} onClick={() => chooseConclusion('save')}>Save Results</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={completionOpen}>
+        <DialogContent
+          showCloseButton={false}
+          onEscapeKeyDown={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+          }}
+          onPointerDownOutside={(event) => event.preventDefault()}
+        >
+          <DialogHeader>
+            <DialogTitle>Session Completed</DialogTitle>
+            <DialogDescription>Add an optional comment before saving the completed session.</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-2">
+            <label htmlFor="completed-session-comment">Comment (optional)</label>
+            <Textarea id="completed-session-comment" value={comment} onChange={(event) => updateComment(event.target.value)} />
+          </div>
+          <DialogFooter>
+            <Button type="button" onClick={saveCompleted}>Save Results</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <div
         className={cn('grid grid-cols-2 w-full gap-4 select-none', {

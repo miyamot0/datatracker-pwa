@@ -1416,6 +1416,11 @@
   resolved "https://registry.yarnpkg.com/@keyv/serialize/-/serialize-1.1.1.tgz#0c01dd3a3483882af7cf3878d4e71d505c81fc4a"
   integrity sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==
 
+"@microsoft/winappcli@0.8.0":
+  version "0.8.0"
+  resolved "https://registry.yarnpkg.com/@microsoft/winappcli/-/winappcli-0.8.0.tgz#c3e2d2ca09e8fb78c89d092e1ac836c2b866ec23"
+  integrity sha512-itOAuyhzWuvZcy/4EJjYhyT/vcj4QLjGDN6fQ0eFTkknDmkbcWf2VRoa7KJtQUZkgS98TBNvgxy4nsxnsNHaDg==
+
 "@napi-rs/lzma-linux-x64-gnu@1.5.1":
   version "1.5.1"
   resolved "https://registry.yarnpkg.com/@napi-rs/lzma-linux-x64-gnu/-/lzma-linux-x64-gnu-1.5.1.tgz#e57d4306966078662038094fb38eb9146dc3aea9"
@@ -2403,13 +2408,6 @@
   resolved "https://registry.yarnpkg.com/@tanstack/history/-/history-1.162.5.tgz#967cb42b2e33fb1a45cb6d17a561c9223567a0f3"
   integrity sha512-w1+YvwmTkwt5n8yUqEH3IWZ9DsmorCZW/EQ3KYHnqEgIkOZpH54NvW6/Epq3Dzb8H0ifIeYX8PExvrNLIH5FIA==
 
-"@tanstack/hotkeys@0.8.0":
-  version "0.8.0"
-  resolved "https://registry.yarnpkg.com/@tanstack/hotkeys/-/hotkeys-0.8.0.tgz#68a0a4bce4be339594765da65a0eb7c2feb2c8d1"
-  integrity sha512-vqH7X9nb0MTJ/O08++dB5bP9jgj4+BIPOUu/U+6myG86lDsirZSVSobpq5UQpE7nBuk62i8eIYeOhd+OMl/UrA==
-  dependencies:
-    "@tanstack/store" "^0.11.0"
-
 "@tanstack/markdown@^1.0.0":
   version "1.0.0"
   resolved "https://registry.yarnpkg.com/@tanstack/markdown/-/markdown-1.0.0.tgz#da57a7efa134c1b6bf589cc64600887bffc93d3a"
@@ -2419,14 +2417,6 @@
   version "5.104.5"
   resolved "https://registry.yarnpkg.com/@tanstack/query-core/-/query-core-5.104.5.tgz#251e241c537fb065ae188d0332e62cf413db863c"
   integrity sha512-Q94gI8Opd+CbdVNOdj8ZCyV8WqLYitrDq1t96Xc8WZT6lY0r5iRnJLXYDxMex7EEf2v+mXvn4FcjaBKSxXZQ9A==
-
-"@tanstack/react-hotkeys@^0.10.0":
-  version "0.10.0"
-  resolved "https://registry.yarnpkg.com/@tanstack/react-hotkeys/-/react-hotkeys-0.10.0.tgz#6e542914ed550649934f2b6fce56c4de635388b8"
-  integrity sha512-GwOSndI5j3qBVYTmgP1mYyRTnlxb2MS17cwGlsavSxMQPSnmDf+m3LzMIpRMs+3zzQMjg3cYhHsFYizYlFI2tw==
-  dependencies:
-    "@tanstack/hotkeys" "0.8.0"
-    "@tanstack/react-store" "^0.11.0"
 
 "@tanstack/react-query@^5.90.21":
   version "5.104.5"
@@ -2445,7 +2435,7 @@
     "@tanstack/router-core" "1.171.39"
     isbot "^5.1.22"
 
-"@tanstack/react-store@^0.11.0", "@tanstack/react-store@^0.11.2":
+"@tanstack/react-store@^0.11.2":
   version "0.11.2"
   resolved "https://registry.yarnpkg.com/@tanstack/react-store/-/react-store-0.11.2.tgz#14f81f98f43b04c34e76d348de3fe8488b3c3939"
   integrity sha512-oj5O5DmiMWE+ih+SioX2ayC1kbK7d3fpLx0B75fPJr9nY3zU+hoW010yr64qXsY/9fyiLVE2bn5mGNV3owm8RQ==
@@ -2513,7 +2503,7 @@
     pathe "^2.0.3"
     tinyglobby "^0.2.17"
 
-"@tanstack/store@0.11.2", "@tanstack/store@^0.11.0":
+"@tanstack/store@0.11.2":
   version "0.11.2"
   resolved "https://registry.yarnpkg.com/@tanstack/store/-/store-0.11.2.tgz#cea02e554a483c7334a64a3ca2c0e4b703ba8531"
   integrity sha512-sJ4mjol8uQsHV0gOJzzjwXfh2Fwm+Sz0+8deqiTm4jGbMdjzNSW+xZCFm0kUa870uhd8yi+DpKnZb5Kc4apa0Q==
@@ -2527,6 +2517,90 @@
   version "1.162.0"
   resolved "https://registry.yarnpkg.com/@tanstack/virtual-file-routes/-/virtual-file-routes-1.162.0.tgz#d2dfa1c98aab0236d2cef25b3938b59a247a8acd"
   integrity sha512-uhOeFyxLcU41HzvrxsGpiWdcMbScY1EDgbZ5K7DVRMYInbLYWAC0EA/kx9wXAoSM8q82bUG2hRl8+EAjE6XAbA==
+
+"@tauri-apps/api@^2.12.0":
+  version "2.13.0"
+  resolved "https://registry.yarnpkg.com/@tauri-apps/api/-/api-2.13.0.tgz#cc6d3d266205af240ab9ff83d30dda7f3a67d26f"
+  integrity sha512-O0uLpOZcFxbHMtkSv8sE6WNTuoUu4pOHtKQn0R6GPAFNJaOgaFa+LrR3emw1jRWA9ebVC8PZUS3Q2p881yFNrA==
+
+"@tauri-apps/cli-darwin-arm64@2.13.0":
+  version "2.13.0"
+  resolved "https://registry.yarnpkg.com/@tauri-apps/cli-darwin-arm64/-/cli-darwin-arm64-2.13.0.tgz#70f43d7560c3b06a5d94d15d8c88ffb6cb30f4de"
+  integrity sha512-xqWG7E1j6HEcU0ZMXIxNP5MqtR3LKfvb+6iH5bvG6e3QgpaEP1Syz/j1fnX7M55Raqi6Rs4FJGTHlsG8C65Mtg==
+
+"@tauri-apps/cli-darwin-x64@2.13.0":
+  version "2.13.0"
+  resolved "https://registry.yarnpkg.com/@tauri-apps/cli-darwin-x64/-/cli-darwin-x64-2.13.0.tgz#0fc15d9b8b9b1a3f0309bd66b46c53046cdbfbf4"
+  integrity sha512-L4WEEqEc7WH3KFCnbpSUnlPud5Qs/CQ+i1USaOvhwTy3PO3JpeW1sTKB7WKUG9QeGke7tE1KL8liVd8/3lpqgg==
+
+"@tauri-apps/cli-linux-arm-gnueabihf@2.13.0":
+  version "2.13.0"
+  resolved "https://registry.yarnpkg.com/@tauri-apps/cli-linux-arm-gnueabihf/-/cli-linux-arm-gnueabihf-2.13.0.tgz#c6a4d75365667a858ca7ea70dad00a98bffb6862"
+  integrity sha512-SRjozN64oQgs1I8ErMsNqTKmlSSyAQ9yVM7X+0FUkZQ0isqx42qOzJ02HkKhoEG/+ucZ15HjsL+LEe0ooFjxVg==
+
+"@tauri-apps/cli-linux-arm64-gnu@2.13.0":
+  version "2.13.0"
+  resolved "https://registry.yarnpkg.com/@tauri-apps/cli-linux-arm64-gnu/-/cli-linux-arm64-gnu-2.13.0.tgz#8169b6476b66b62b52ece570f0fc6a3f333c93d1"
+  integrity sha512-ZZWiHcyrtLCCoUdfOBVWazKwDtc/c09BXrxziXcL2lUSnUBOWpzd9ROo0EzNDGDJEFB8S4cQHx+wRG6GL2MyFA==
+
+"@tauri-apps/cli-linux-arm64-musl@2.13.0":
+  version "2.13.0"
+  resolved "https://registry.yarnpkg.com/@tauri-apps/cli-linux-arm64-musl/-/cli-linux-arm64-musl-2.13.0.tgz#63fbfbbc6be13bdb4c3023d6e8ca3a606d8c97dc"
+  integrity sha512-0W9GgBF155WPbcVnYJHxDxVXDM/gYSywGKfGZIQrMMLv03AqeMcc+mxz4/NZBT5FO36jHPxhy8VNiy0yk+qfzQ==
+
+"@tauri-apps/cli-linux-riscv64-gnu@2.13.0":
+  version "2.13.0"
+  resolved "https://registry.yarnpkg.com/@tauri-apps/cli-linux-riscv64-gnu/-/cli-linux-riscv64-gnu-2.13.0.tgz#23f7d0a5dd21821c61875d7af05664a6832cc570"
+  integrity sha512-1kKCOh768IIoqgE4o7g5zhi5SnbzqW8p82RmPcg8zFYLb17+LNwvMzpJexUWqIM2U2QkbT8rH0wfcjiaR6rTDA==
+
+"@tauri-apps/cli-linux-x64-gnu@2.13.0":
+  version "2.13.0"
+  resolved "https://registry.yarnpkg.com/@tauri-apps/cli-linux-x64-gnu/-/cli-linux-x64-gnu-2.13.0.tgz#855200cab8587ecaee49b250f5939f871b3c5603"
+  integrity sha512-Riq+64bPGAFoLjgnqcslFIb0Rijnm5oCjLCX6xZETWClNPMADmHflCyNwLO7XO3s97Uv6ZX2yTnpwULAyII08A==
+
+"@tauri-apps/cli-linux-x64-musl@2.13.0":
+  version "2.13.0"
+  resolved "https://registry.yarnpkg.com/@tauri-apps/cli-linux-x64-musl/-/cli-linux-x64-musl-2.13.0.tgz#ed9ac27012ad3ed536e561321d6c90918544a985"
+  integrity sha512-xbkW27qp9+YrU1pLebEJy300jH9NtUWEAMpMsCYS3KiZ00jv9ui3p26YWINhTgo+Yj53CDTK9B7ROViCKAluqQ==
+
+"@tauri-apps/cli-win32-arm64-msvc@2.13.0":
+  version "2.13.0"
+  resolved "https://registry.yarnpkg.com/@tauri-apps/cli-win32-arm64-msvc/-/cli-win32-arm64-msvc-2.13.0.tgz#bde329ab9aa9309d63f4fa556f6b03eeb5472d3b"
+  integrity sha512-gjjU8TYHXPenmQvmdvJYwGX1KNHBG/3dXviJvBuX2S1hV4uOFMulTVWnPKPn3N/HgfCn0p5+7HzPKKobdNAfSg==
+
+"@tauri-apps/cli-win32-ia32-msvc@2.13.0":
+  version "2.13.0"
+  resolved "https://registry.yarnpkg.com/@tauri-apps/cli-win32-ia32-msvc/-/cli-win32-ia32-msvc-2.13.0.tgz#bc06f0bdc5cb084901f6570ddd0e9e1e38b13c52"
+  integrity sha512-9Ln67dSuuIaVJAhdvOnJOtD9gQxeHCvhQ6OcbkxaM0EZu1Ed1ZqxImpyVBov6c7AJfzpollO93i7ZXJGsnYMtQ==
+
+"@tauri-apps/cli-win32-x64-msvc@2.13.0":
+  version "2.13.0"
+  resolved "https://registry.yarnpkg.com/@tauri-apps/cli-win32-x64-msvc/-/cli-win32-x64-msvc-2.13.0.tgz#9f802a85e733f286d4b60cb24d404e59fa483540"
+  integrity sha512-IPcIRMjzAXgYTH+rQxFQFwrHu4/3txIA2ONNmQpWUCHXQgukazrPYJrKaMJSjDh83ysbusjsQ16Z89qhtxFNJA==
+
+"@tauri-apps/cli@2.13.0":
+  version "2.13.0"
+  resolved "https://registry.yarnpkg.com/@tauri-apps/cli/-/cli-2.13.0.tgz#8b2936d02b922a6b0098aa8bd4a5ac7b7af96fdb"
+  integrity sha512-NhPUU24BnPfofhfPlPCJFPHVG9sVq7B4V9zGCRXFEhXFeNnLtjwnHSDoiR3IXoJUumsKd/q6sNLsMr/rr88GBQ==
+  optionalDependencies:
+    "@tauri-apps/cli-darwin-arm64" "2.13.0"
+    "@tauri-apps/cli-darwin-x64" "2.13.0"
+    "@tauri-apps/cli-linux-arm-gnueabihf" "2.13.0"
+    "@tauri-apps/cli-linux-arm64-gnu" "2.13.0"
+    "@tauri-apps/cli-linux-arm64-musl" "2.13.0"
+    "@tauri-apps/cli-linux-riscv64-gnu" "2.13.0"
+    "@tauri-apps/cli-linux-x64-gnu" "2.13.0"
+    "@tauri-apps/cli-linux-x64-musl" "2.13.0"
+    "@tauri-apps/cli-win32-arm64-msvc" "2.13.0"
+    "@tauri-apps/cli-win32-ia32-msvc" "2.13.0"
+    "@tauri-apps/cli-win32-x64-msvc" "2.13.0"
+
+"@tauri-apps/plugin-opener@2":
+  version "2.7.3"
+  resolved "https://registry.yarnpkg.com/@tauri-apps/plugin-opener/-/plugin-opener-2.7.3.tgz#a0a264bd038200bd616c0c390c6a812d10ce4e70"
+  integrity sha512-Nm+v7vLBCDzYZxrmCJhpMgtPsPsKt5myMs7SMU/aBjPOmAFI1RrHfhMz7t5KlxjMOzRcelyNq1/j0pmC9SmBVA==
+  dependencies:
+    "@tauri-apps/api" "^2.12.0"
 
 "@testing-library/dom@^10.4.1":
   version "10.4.2"
@@ -3386,13 +3460,6 @@ chunk-data@^0.1.0:
   version "0.1.0"
   resolved "https://registry.yarnpkg.com/chunk-data/-/chunk-data-0.1.0.tgz#086f79f356b6c44d0cf0a36db2cec3e1daa40bb1"
   integrity sha512-zFyPtyC0SZ6Zu79b9sOYtXZcgrsXe0RpePrzRyj52hYVFG1+Rk6rBqjjOEk+GNQwc3PIX+86teQMok970pod1g==
-
-class-variance-authority@^0.7.0:
-  version "0.7.1"
-  resolved "https://registry.yarnpkg.com/class-variance-authority/-/class-variance-authority-0.7.1.tgz#4008a798a0e4553a781a57ac5177c9fb5d043787"
-  integrity sha512-Ka+9Trutv7G8M6WT6SeiRWz792K5qEqIGEGzXKhAE6xOWAY6pPH8U+9IY3oCMv6kqTmLsv7Xh/2w2RigkePMsg==
-  dependencies:
-    clsx "^2.1.1"
 
 clsx@^2.1.1:
   version "2.1.1"
@@ -5465,11 +5532,6 @@ punycode@^2.1.0, punycode@^2.3.1:
   resolved "https://registry.yarnpkg.com/punycode/-/punycode-2.3.1.tgz#027422e2faec0b25e1549c3e1bd8309b9133b6e5"
   integrity sha512-vYt7UD1U9Wg6138shLtLOvdAu+8DsC/ilFtEVHcH+wydcSpNE20AfSOduf6MkRFahL5FY7X1oU7nKVZFtfq8Fg==
 
-pwa-install-handler@^2.6.2:
-  version "2.6.5"
-  resolved "https://registry.yarnpkg.com/pwa-install-handler/-/pwa-install-handler-2.6.5.tgz#c029834ae9775eff762cdd52a1958cd69acd47cd"
-  integrity sha512-Y6ZS5+NofSM0KOFFzcIIxJat7+wl2MCanGrUM8rWufRxHeQj41d4px9jaozk20wLzIv/64eBUTGaQL6XVvvLRw==
-
 qified@^0.10.1:
   version "0.10.1"
   resolved "https://registry.yarnpkg.com/qified/-/qified-0.10.1.tgz#0640bf21bbe6ca540db290ad8f5fde4d870b8bda"
@@ -5538,13 +5600,6 @@ react-style-singleton@^2.2.2, react-style-singleton@^2.2.3:
   dependencies:
     get-nonce "^1.0.0"
     tslib "^2.0.0"
-
-react-use-pwa-install@^1.0.1:
-  version "1.0.3"
-  resolved "https://registry.yarnpkg.com/react-use-pwa-install/-/react-use-pwa-install-1.0.3.tgz#99fe06c9e00d25e484873eebb05986f18a38558c"
-  integrity sha512-poF5teATOCblAchP61+Hx/FIQJtSkjGFcZsJjiyXmG9SfmJWkj8M890lXKlu6QPg/bmG6GE3d+KP3aEO9ehgDw==
-  dependencies:
-    pwa-install-handler "^2.6.2"
 
 react@^19.3.1:
   version "19.3.1"

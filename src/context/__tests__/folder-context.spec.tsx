@@ -142,7 +142,20 @@ describe('FolderContextProvider settings persistence', () => {
       ...DEFAULT_APPLICATION_SETTINGS,
       EnableFileDeletion: true,
     });
+
     expect(queryClient.setDefaultOptions).not.toHaveBeenCalled();
+  });
+
+  it('defaults the comment mode for old settings and preserves a saved selection', () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ EnableFileDeletion: true }));
+    const oldSettings = renderProvider();
+    expect(oldSettings.value!.getSettings().SessionCommentMode).toBe('ended_early');
+
+    act(() => {
+      oldSettings.value!.saveSettings({ ...oldSettings.value!.getSettings(), SessionCommentMode: 'always' });
+    });
+    const reloaded = renderProvider();
+    expect(reloaded.value!.getSettings().SessionCommentMode).toBe('always');
   });
 
   it('applies aggressive query caching on load when stored', () => {

@@ -95,6 +95,7 @@ const makeSessionEndedPayload = (overrides: Record<string, unknown> = {}) => ({
   timers: { total: 100, first: 50, second: 25, third: 25 },
   specialKeyTimers: {} as Record<string, number>,
   startTime: '2024-01-01T00:00:00.000Z',
+  endTime: '2024-01-01T00:01:40.000Z',
   ...overrides,
 });
 
@@ -120,7 +121,6 @@ const makeSessionEndedArgs = (overrides: Record<string, unknown> = {}) => {
     mutateSettings,
     history: { go: vi.fn() },
     displayConditionalNotification: vi.fn(),
-    confirmEndedEarly: vi.fn().mockResolvedValue(true),
     setRunningState: vi.fn(),
     setStartTime: vi.fn(),
     wakelockRef: makeRef<WakeLockSentinel | undefined>(undefined),
@@ -143,7 +143,6 @@ const makeWorkerMessageArgs = (overrides: Record<string, unknown> = {}) => {
     mutateSettings,
     history: { go: vi.fn() },
     displayConditionalNotification: vi.fn(),
-    confirmEndedEarly: vi.fn().mockResolvedValue(true),
     setRunningState: vi.fn(),
     setStartTime: vi.fn(),
     wakelockRef: makeRef<WakeLockSentinel | undefined>(undefined),
@@ -463,6 +462,29 @@ describe('session-keypress.ts', () => {
       expect(args.pendingTimerUpdate.current?.active).toBe(25);
     });
 
+    it('uses the final endpoint timer and keys instead of later UI updates', () => {
+      const args = makeWorkerMessageArgs({
+        activeTimerRef: makeRef<any>('Primary'),
+        activeSpecialKey: makeRef<string | null>(null),
+      });
+      const finalKeys = [makeKey()];
+      const timerEnd = makeKey({
+        KeyName: 'SpecialKey',
+        KeyScheduleRecording: 'Special',
+        ScheduleIndicator: 'End',
+      });
+      const sessionEnd = makeKey({ KeyName: 'Escape', ScheduleIndicator: 'End' });
+      handleWorkerMessage(makeWorkerEvent('SESSION_ENDED', makeSessionEndedPayload({
+        keysPressed: finalKeys,
+        systemKeysPressed: [timerEnd, sessionEnd],
+        specialKeyTimers: { SpecialKey: 42 },
+      })), args);
+      expect(args.activeTimerRef.current).toBe('Special');
+      expect(args.activeSpecialKey.current).toBe('SpecialKey');
+      expect(args.pendingTimerUpdate.current?.active).toBe(42);
+      expect(args.setKeysPressed).toHaveBeenCalledWith(finalKeys);
+    });
+
     it('SESSION_ENDED uses tertiary timer when active timer is Tertiary', () => {
       const args = makeWorkerMessageArgs({ activeTimerRef: makeRef<any>('Tertiary') });
 
@@ -667,30 +689,8 @@ describe('session-keypress.ts', () => {
       expect(args.setStartTime).toHaveBeenCalledWith(new Date(isoTime));
     });
 
-    it('Cancelled: asks whether to save the early-ended session', async () => {
-      const args = makeSessionEndedArgs({ confirmEndedEarly: vi.fn().mockResolvedValue(false) });
-      await handleSessionEnded(makeSessionEndedPayload({ reason: 'Cancelled' }), args);
-      await flushPromises();
-      expect(args.confirmEndedEarly).toHaveBeenCalledOnce();
-    });
-
-    it('Completed: does not ask for confirmation', async () => {
+    it('saves an explicitly selected early result with EndedEarly=true', async () => {
       const args = makeSessionEndedArgs();
-      await handleSessionEnded(makeSessionEndedPayload({ reason: 'Completed' }), args);
-      await flushPromises();
-      expect(args.confirmEndedEarly).not.toHaveBeenCalled();
-    });
-
-    it('Cancelled + user declines: navigates back and skips save', async () => {
-      const args = makeSessionEndedArgs({ confirmEndedEarly: vi.fn().mockResolvedValue(false) });
-      await handleSessionEnded(makeSessionEndedPayload({ reason: 'Cancelled' }), args);
-      await flushPromises();
-      expect(args.history.go).toHaveBeenCalledWith(-1);
-      expect(args.mutateSessionOutcomes.mutateAsync).not.toHaveBeenCalled();
-    });
-
-    it('Cancelled + user confirms: saves session with EndedEarly=true', async () => {
-      const args = makeSessionEndedArgs({ confirmEndedEarly: vi.fn().mockResolvedValue(true) });
       await handleSessionEnded(makeSessionEndedPayload({ reason: 'Cancelled' }), args);
       await flushPromises();
       expect(args.mutateSessionOutcomes.mutateAsync).toHaveBeenCalledOnce();
@@ -698,27 +698,20 @@ describe('session-keypress.ts', () => {
       expect(call.NewOutcome.EndedEarly).toBe(true);
     });
 
-    it('Cancelled: SessionEnd excludes the time spent deciding', async () => {
-      vi.useFakeTimers({ toFake: ['Date'] });
+    it('saves the worker-provided end time rather than the time of saving', async () => {
+      const args = makeSessionEndedArgs();
+      const endTime = '2024-06-15T12:00:00.000Z';
+      await handleSessionEnded(makeSessionEndedPayload({ endTime }), args);
+      await flushPromises();
+      expect(args.mutateSessionOutcomes.mutateAsync.mock.calls[0][0].NewOutcome.SessionEnd).toBe(endTime);
+    });
 
-      try {
-        const endTime = new Date('2024-06-15T12:00:00.000Z');
-        vi.setSystemTime(endTime);
-
-        const confirmEndedEarly = vi.fn(async () => {
-          vi.setSystemTime(new Date('2024-06-15T12:05:00.000Z'));
-          return true;
-        });
-        const args = makeSessionEndedArgs({ confirmEndedEarly });
-
-        await handleSessionEnded(makeSessionEndedPayload({ reason: 'Cancelled' }), args);
-        await flushPromises();
-
-        const call = (args.mutateSessionOutcomes.mutateAsync as ReturnType<typeof vi.fn>).mock.calls[0][0];
-        expect(call.NewOutcome.SessionEnd).toBe(endTime.toJSON());
-      } finally {
-        vi.useRealTimers();
-      }
+    it('reports an invalid end timestamp instead of saving it', async () => {
+      const args = makeSessionEndedArgs();
+      await handleSessionEnded(makeSessionEndedPayload({ endTime: 'invalid' }), args);
+      await flushPromises();
+      expect(args.displayConditionalNotification).toHaveBeenCalled();
+      expect(args.mutateSessionOutcomes.mutateAsync).not.toHaveBeenCalled();
     });
 
     it('releases wakelock when one is held', async () => {
@@ -834,6 +827,7 @@ describe('session-keypress.ts', () => {
     it('retry after an outcome failure saves the outcome again and then continues', async () => {
       const args = makeSessionEndedArgs({
         ApplicationSettings: makeAppSettings({ PostSessionBx: 'AutoAdvance' }),
+        comments: 'Observation note',
       });
       const saveOutcome = args.mutateSessionOutcomes.mutateAsync as ReturnType<typeof vi.fn>;
       saveOutcome.mockRejectedValueOnce(new Error('save error'));
@@ -846,6 +840,8 @@ describe('session-keypress.ts', () => {
       await flushPromises();
 
       expect(saveOutcome).toHaveBeenCalledTimes(2);
+      expect(saveOutcome.mock.calls[0][0].NewOutcome.Comments).toBe('Observation note');
+      expect(saveOutcome.mock.calls[1][0].NewOutcome.Comments).toBe('Observation note');
       expect(args.mutateSettings.mutateAsync).toHaveBeenCalledOnce();
       expect(args.history.go).toHaveBeenCalledWith(-1);
     });
@@ -940,6 +936,9 @@ describe('session-keypress.ts', () => {
       setStartTime: vi.fn(),
       keysPressed: [] as any[],
       history: { go: historyGoSpy } as any,
+      conclusionPendingRef: makeRef(false),
+      sessionFinishedRef: makeRef(false),
+      requestConclusion: vi.fn(),
       ...overrides,
     });
 
@@ -1020,6 +1019,23 @@ describe('session-keypress.ts', () => {
         Object.defineProperty(navigator, 'wakeLock', { value: undefined, writable: true, configurable: true });
       });
 
+      it('releases a late wake lock when completion is awaiting confirmation', async () => {
+        let resolveRequest!: (sentinel: WakeLockSentinel) => void;
+        const request = vi.fn(() => new Promise<WakeLockSentinel>((resolve) => { resolveRequest = resolve; }));
+        const sentinel = { release: vi.fn().mockResolvedValue(undefined) } as unknown as WakeLockSentinel;
+        const wakelockRef = makeRef<WakeLockSentinel | undefined>(undefined);
+        const sessionFinishedRef = makeRef(false);
+        Object.defineProperty(navigator, 'wakeLock', { value: { request }, writable: true, configurable: true });
+
+        SessionProcessKeypress(makeKeyEvent('Enter'), keypressArgs({ runningState: 'Not Started', wakelockRef, sessionFinishedRef }));
+        sessionFinishedRef.current = true;
+        resolveRequest(sentinel);
+        await flushPromises();
+        expect(sentinel.release).toHaveBeenCalledOnce();
+        expect(wakelockRef.current).toBeUndefined();
+        Object.defineProperty(navigator, 'wakeLock', { value: undefined, writable: true, configurable: true });
+      });
+
       it('does not post worker message for arbitrary key in Not Started state', () => {
         SessionProcessKeypress(makeKeyEvent('a'), keypressArgs({ runningState: 'Not Started' }));
         expect(postMessage).not.toHaveBeenCalled();
@@ -1040,19 +1056,40 @@ describe('session-keypress.ts', () => {
 
       it('still processes key press in Completed state with z', () => {
         SessionProcessKeypress(makeKeyEvent('z'), keypressArgs({ runningState: 'Completed' }));
-        expect(postMessage).toHaveBeenCalledWith({ type: 'SWITCH_TIMER', payload: { timer: 'Primary' } });
+        expect(postMessage).toHaveBeenCalledWith({ type: 'SWITCH_TIMER', payload: { timer: 'Primary', timestamp: expect.any(Number) } });
       });
     });
 
     describe('Started state', () => {
-      it('sends STOP_SESSION Cancelled on Escape', () => {
-        SessionProcessKeypress(makeKeyEvent('Escape'), keypressArgs());
-        expect(postMessage).toHaveBeenCalledWith({ type: 'STOP_SESSION', payload: { reason: 'Cancelled' } });
+      it('blocks recorder keys while a conclusion is pending', () => {
+        const requestConclusion = vi.fn();
+        const args = keypressArgs({ conclusionPendingRef: makeRef(true), requestConclusion });
+        SessionProcessKeypress(makeKeyEvent('Escape'), args);
+        SessionProcessKeypress(makeKeyEvent('z'), args);
+        SessionProcessKeypress(makeKeyEvent('a'), args);
+        expect(requestConclusion).not.toHaveBeenCalled();
+        expect(postMessage).not.toHaveBeenCalled();
+      });
+
+      it('requests a snapshot when Escape is pressed', () => {
+        const requestConclusion = vi.fn();
+        SessionProcessKeypress(makeKeyEvent('Escape'), keypressArgs({ requestConclusion }));
+        expect(requestConclusion).toHaveBeenCalledWith(expect.any(Number));
+        expect(postMessage).not.toHaveBeenCalled();
+      });
+
+      it('uses the keyboard event time rather than the time the handler runs', () => {
+        const eventTime = performance.now();
+        SessionProcessKeypress(makeKeyEvent('a', { timeStamp: eventTime }), keypressArgs());
+        expect(postMessage).toHaveBeenCalledWith({
+          type: 'PROCESS_KEY',
+          payload: { keyName: 'a', keyCode: 97, timestamp: performance.timeOrigin + eventTime },
+        });
       });
 
       it('switches to Primary timer on z', () => {
         SessionProcessKeypress(makeKeyEvent('z'), keypressArgs());
-        expect(postMessage).toHaveBeenCalledWith({ type: 'SWITCH_TIMER', payload: { timer: 'Primary' } });
+        expect(postMessage).toHaveBeenCalledWith({ type: 'SWITCH_TIMER', payload: { timer: 'Primary', timestamp: expect.any(Number) } });
       });
 
       it('switches to Secondary timer on x when TimerTwoDisplay is show', () => {
@@ -1060,7 +1097,7 @@ describe('session-keypress.ts', () => {
           makeKeyEvent('x'),
           keypressArgs({ ApplicationSettings: makeAppSettings({ TimerTwoDisplay: 'show' }) }),
         );
-        expect(postMessage).toHaveBeenCalledWith({ type: 'SWITCH_TIMER', payload: { timer: 'Secondary' } });
+        expect(postMessage).toHaveBeenCalledWith({ type: 'SWITCH_TIMER', payload: { timer: 'Secondary', timestamp: expect.any(Number) } });
       });
 
       it('does not switch Secondary timer on x when TimerTwoDisplay is hide', () => {
@@ -1076,7 +1113,7 @@ describe('session-keypress.ts', () => {
           makeKeyEvent('c'),
           keypressArgs({ ApplicationSettings: makeAppSettings({ TimerThreeDisplay: 'show' }) }),
         );
-        expect(postMessage).toHaveBeenCalledWith({ type: 'SWITCH_TIMER', payload: { timer: 'Tertiary' } });
+        expect(postMessage).toHaveBeenCalledWith({ type: 'SWITCH_TIMER', payload: { timer: 'Tertiary', timestamp: expect.any(Number) } });
       });
 
       it('does not switch Tertiary timer on c when TimerThreeDisplay is hide', () => {
@@ -1091,40 +1128,40 @@ describe('session-keypress.ts', () => {
         const specialKey = { KeyName: 'S', KeyCode: 83, KeyDescription: 'Special' };
         const Keyset = makeKeyset({ SpecialDurationKeys: [specialKey] });
         SessionProcessKeypress(makeKeyEvent('s'), keypressArgs({ Keyset }));
-        expect(postMessage).toHaveBeenCalledWith({ type: 'SWITCH_SPECIAL_KEY', payload: { specialKeyName: 'S' } });
+        expect(postMessage).toHaveBeenCalledWith({ type: 'SWITCH_SPECIAL_KEY', payload: { specialKeyName: 'S', timestamp: expect.any(Number) } });
       });
 
       it('special key match is case-insensitive', () => {
         const specialKey = { KeyName: 'S', KeyCode: 83, KeyDescription: 'Special' };
         const Keyset = makeKeyset({ SpecialDurationKeys: [specialKey] });
         SessionProcessKeypress(makeKeyEvent('S'), keypressArgs({ Keyset }));
-        expect(postMessage).toHaveBeenCalledWith({ type: 'SWITCH_SPECIAL_KEY', payload: { specialKeyName: 'S' } });
+        expect(postMessage).toHaveBeenCalledWith({ type: 'SWITCH_SPECIAL_KEY', payload: { specialKeyName: 'S', timestamp: expect.any(Number) } });
       });
 
-      it('does nothing on Backspace when keysPressed is empty', () => {
+      it('queues Backspace even if a preceding key has not yet been acknowledged', () => {
         SessionProcessKeypress(makeKeyEvent('Backspace'), keypressArgs({ keysPressed: [] }));
-        expect(postMessage).not.toHaveBeenCalled();
+        expect(postMessage).toHaveBeenCalledWith({ type: 'DELETE_LAST_KEY', payload: { timestamp: expect.any(Number) } });
       });
 
       it('sends DELETE_LAST_KEY on Backspace when keys are present', () => {
         SessionProcessKeypress(makeKeyEvent('Backspace'), keypressArgs({ keysPressed: [makeKey()] }));
-        expect(postMessage).toHaveBeenCalledWith({ type: 'DELETE_LAST_KEY' });
+        expect(postMessage).toHaveBeenCalledWith({ type: 'DELETE_LAST_KEY', payload: { timestamp: expect.any(Number) } });
       });
 
-      it('does nothing on Delete when keysPressed is empty', () => {
+      it('queues Delete even if a preceding key has not yet been acknowledged', () => {
         SessionProcessKeypress(makeKeyEvent('Delete'), keypressArgs({ keysPressed: [] }));
-        expect(postMessage).not.toHaveBeenCalled();
+        expect(postMessage).toHaveBeenCalledWith({ type: 'DELETE_LAST_KEY', payload: { timestamp: expect.any(Number) } });
       });
 
       it('sends DELETE_LAST_KEY on Delete when keys are present', () => {
         SessionProcessKeypress(makeKeyEvent('Delete'), keypressArgs({ keysPressed: [makeKey()] }));
-        expect(postMessage).toHaveBeenCalledWith({ type: 'DELETE_LAST_KEY' });
+        expect(postMessage).toHaveBeenCalledWith({ type: 'DELETE_LAST_KEY', payload: { timestamp: expect.any(Number) } });
       });
 
       it('sends PROCESS_KEY with keyName and keyCode for arbitrary key', () => {
         const ev = makeKeyEvent('a');
         SessionProcessKeypress(ev, keypressArgs());
-        expect(postMessage).toHaveBeenCalledWith({ type: 'PROCESS_KEY', payload: { keyName: 'a', keyCode: 97 } });
+        expect(postMessage).toHaveBeenCalledWith({ type: 'PROCESS_KEY', payload: { keyName: 'a', keyCode: 97, timestamp: expect.any(Number) } });
       });
 
       it('does nothing when worker is null', () => {

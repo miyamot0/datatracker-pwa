@@ -157,16 +157,11 @@ describe('ResultsRateVisualsPage', () => {
   beforeEach(() => {
     mockSetLocalCachedPrefs.mockReset();
     mockFilteredSessionScoringOptions.mockReset();
-    mockFilteredSessionScoringOptions.mockImplementation((_s: unknown, _k: unknown, filterMain: boolean) => {
-      if (filterMain) {
-        return [
-          { value: 'End on Timer #1', label: 'Score Timer #1 Time' },
-          { value: 'Score by Special', label: 'Score by Special' },
-        ];
-      }
-
-      return [{ value: 'Score by Special', label: 'Score by Special' }];
-    });
+    mockFilteredSessionScoringOptions.mockReturnValue([
+      { value: 'End on Timer #1', label: 'Score Timer #1 Time' },
+      { value: 'End on Primary Timer', label: 'Score Total Time' },
+      { value: 'Score by Special', label: 'Score by Special' },
+    ]);
   });
 
   it('renders headings, controls, navigation, and initial figure state', async () => {

@@ -1,0 +1,1 @@
+{"main":{"identifier":"main","description":"","local":true,"windows":["main"],"permissions":[{"identifier":"opener:allow-open-url","allow":[{"url":"https://*"},{"url":"http://*"}]}]}}

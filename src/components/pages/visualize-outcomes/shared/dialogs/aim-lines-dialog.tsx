@@ -11,6 +11,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { AnnotationRow } from './annotation-row';
@@ -41,6 +42,8 @@ type DraftRow = {
   y: string;
   lineType: PhaseLineType;
   color: string;
+  name: string;
+  legendEntry: boolean;
 };
 
 type Props = {
@@ -76,7 +79,15 @@ function toAimLine(row: DraftRow): AimLine | undefined {
     return undefined;
   }
 
-  return { x1, x2, y, lineType: row.lineType, color: row.color };
+  return {
+    x1,
+    x2,
+    y,
+    lineType: row.lineType,
+    color: row.color,
+    ...(row.name !== '' ? { name: row.name } : {}),
+    ...(row.legendEntry ? { legendEntry: true } : {}),
+  };
 }
 
 /**
@@ -111,6 +122,8 @@ export function AimLinesDialog({ styles, page, onChange, open: openProp, onOpenC
           y: String(aimLine.y),
           lineType: aimLine.lineType,
           color: aimLine.color,
+          name: aimLine.name ?? '',
+          legendEntry: aimLine.legendEntry ?? false,
         })),
       );
     }
@@ -137,7 +150,16 @@ export function AimLinesDialog({ styles, page, onChange, open: openProp, onOpenC
   const addRow = () =>
     commit([
       ...rows,
-      { id: nextRowId.current++, x1: '', x2: '', y: '', lineType: 'dashed', color: SERIES_COLOR_PALETTE[0] },
+      {
+        id: nextRowId.current++,
+        x1: '',
+        x2: '',
+        y: '',
+        lineType: 'dashed',
+        color: SERIES_COLOR_PALETTE[0],
+        name: '',
+        legendEntry: false,
+      },
     ]);
 
   const deleteRow = (id: number) => commit(rows.filter((row) => row.id !== id));
@@ -177,6 +199,30 @@ export function AimLinesDialog({ styles, page, onChange, open: openProp, onOpenC
                   onDelete={() => deleteRow(row.id)}
                   error={invalid ? 'Enter numbers for X1, X2, and Y to save this aim line.' : undefined}
                   fields={[
+                    {
+                      controlId: id('name'),
+                      label: 'Name',
+                      control: (
+                        <Input
+                          id={id('name')}
+                          value={row.name}
+                          aria-label={`Name for aim line ${lineNumber}`}
+                          onChange={(event) => updateRow(row.id, { name: event.target.value })}
+                        />
+                      ),
+                    },
+                    {
+                      controlId: id('legendEntry'),
+                      label: 'Legend Entry',
+                      control: (
+                        <Checkbox
+                          id={id('legendEntry')}
+                          checked={row.legendEntry}
+                          aria-label={`Legend Entry for aim line ${lineNumber}`}
+                          onCheckedChange={(checked) => updateRow(row.id, { legendEntry: checked === true })}
+                        />
+                      ),
+                    },
                     {
                       controlId: id('x1'),
                       label: 'X1',

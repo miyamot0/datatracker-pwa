@@ -122,6 +122,93 @@ describe('SessionRecorderWorker Actual Integration', () => {
   });
 
   describe('Session Lifecycle', () => {
+    it('saves queued input and timer switches by occurrence time, not worker delivery time', async () => {
+      await startSession();
+      await new Promise((resolve) => setTimeout(resolve, 35));
+      const keyTime = performance.timeOrigin + performance.now();
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      const switchTime = performance.timeOrigin + performance.now();
+      await new Promise((resolve) => setTimeout(resolve, 35));
+      const escapeTime = performance.timeOrigin + performance.now();
+      await new Promise((resolve) => setTimeout(resolve, 45));
+
+      const from = mark();
+      send({ type: 'PROCESS_KEY', payload: { keyName: 'A', keyCode: 65, timestamp: keyTime } });
+      send({ type: 'SWITCH_TIMER', payload: { timer: 'Secondary', timestamp: switchTime } });
+      send({ type: 'REQUEST_END_SNAPSHOT', payload: { timestamp: escapeTime } });
+      const snapshot = await nextOf('SESSION_END_SNAPSHOT', from);
+      expect(snapshot.payload?.keysPressed).toHaveLength(1);
+      expect(snapshot.payload?.keysPressed?.[0]?.TimePressed.getTime()).toBe(new Date(keyTime).getTime());
+      expect(snapshot.payload?.timers?.first).toBeGreaterThan(0);
+      expect(snapshot.payload?.timers?.second).toBeGreaterThan(0);
+      expect(snapshot.payload?.systemKeysPressed?.at(-2)?.KeyDescription).toBe('End of Secondary');
+      expect(snapshot.payload?.endTime).toBe(new Date(escapeTime).toJSON());
+
+      const stopFrom = mark();
+      send({ type: 'STOP_SESSION', payload: { reason: 'Cancelled' } });
+      const ended = await nextOf('SESSION_ENDED', stopFrom);
+      expect(ended.payload?.timers?.total).toBeGreaterThan(snapshot.payload!.timers!.total);
+      expect(ended.payload?.keysPressed).toHaveLength(1);
+    });
+
+    it('rechecks a queued earlier timer switch before completing automatically', async () => {
+      send({
+        type: 'INIT',
+        payload: {
+          settings: { ...mockSettings, TimerOption: 'End on Timer #1', DurationS: 0.05 },
+          keyset: mockKeyset,
+          uiPollingInterval: 'normal',
+        },
+      });
+      await startSession();
+      await new Promise((resolve) => setTimeout(resolve, 15));
+      const switchTime = performance.timeOrigin + performance.now();
+      const from = mark();
+      await nextOf('AUTO_END_PENDING', from);
+      send({ type: 'SWITCH_TIMER', payload: { timer: 'Secondary', timestamp: switchTime } });
+      send({ type: 'CONFIRM_AUTO_END' });
+      await nextOf('SYSTEM_EVENT', from);
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      expect(received.slice(from).some((message) => message.type === 'SESSION_ENDED')).toBe(false);
+
+      const resumeFrom = mark();
+      send({
+        type: 'SWITCH_TIMER',
+        payload: { timer: 'Primary', timestamp: performance.timeOrigin + performance.now() },
+      });
+      await nextOf('AUTO_END_PENDING', resumeFrom);
+      send({ type: 'CONFIRM_AUTO_END' });
+      const ended = await nextOf('SESSION_ENDED', resumeFrom);
+      expect(ended.payload?.reason).toBe('Completed');
+      expect(ended.payload?.timers?.first).toBeGreaterThan(0.05);
+      expect(ended.payload?.timers?.second).toBeGreaterThan(0);
+    });
+
+    it('recognizes an automatic endpoint revealed by a delayed switch before an Escape snapshot', async () => {
+      send({
+        type: 'INIT',
+        payload: {
+          settings: { ...mockSettings, TimerOption: 'End on Timer #2', DurationS: 0.05 },
+          keyset: mockKeyset,
+          uiPollingInterval: 'normal',
+        },
+      });
+      await startSession();
+      await new Promise((resolve) => setTimeout(resolve, 15));
+      const switchTime = performance.timeOrigin + performance.now();
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      const from = mark();
+      const escapeTime = performance.timeOrigin + performance.now();
+      send({ type: 'SWITCH_TIMER', payload: { timer: 'Secondary', timestamp: switchTime } });
+      send({ type: 'REQUEST_END_SNAPSHOT', payload: { timestamp: escapeTime } });
+      const ended = await nextOf('SESSION_ENDED', from);
+      const error = await nextOf('SESSION_END_SNAPSHOT_ERROR', from);
+      expect(ended.payload?.reason).toBe('Completed');
+      expect(ended.payload?.timers?.second).toBeGreaterThan(0.05);
+      expect(new Date(ended.payload!.endTime!).getTime()).toBeLessThan(escapeTime);
+      expect(error.payload?.errorCode).toBe('SNAPSHOT_UNAVAILABLE');
+    });
+
     it('should emit SYSTEM_EVENT with session state on start', async () => {
       const sys = await startSession();
 
@@ -154,6 +241,28 @@ describe('SessionRecorderWorker Actual Integration', () => {
 
       const ended = await nextOf('SESSION_ENDED', from);
       expect(ended.payload?.reason).toBe('Cancelled');
+    });
+
+    it('returns an Escape-time snapshot without ending the active worker session', async () => {
+      await startSession();
+      const requestTimestamp = Date.now();
+      const from = mark();
+      send({
+        type: 'REQUEST_END_SNAPSHOT',
+        payload: { timestamp: requestTimestamp },
+      });
+
+      const snapshot = await nextOf('SESSION_END_SNAPSHOT', from);
+      expect(snapshot.payload?.reason).toBe('Cancelled');
+      expect(snapshot.payload?.endTime).toBe(new Date(requestTimestamp).toJSON());
+      expect(snapshot.payload?.systemKeysPressed?.slice(-1)[0]?.KeyName).toBe('Escape');
+      expect(received.slice(from).some((message) => message.type === 'SESSION_ENDED')).toBe(false);
+
+      const keyFrom = mark();
+      send({ type: 'PROCESS_KEY', payload: { keyName: 'A', keyCode: 65 } });
+      const key = await nextOf('KEY_PROCESSED', keyFrom);
+      expect(key.payload?.key?.KeyName).toBe('A');
+      expect(received.slice(from).filter((message) => message.type === 'SESSION_END_SNAPSHOT')).toHaveLength(1);
     });
 
     it('should ignore STOP without a reason', async () => {

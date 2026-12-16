@@ -8,6 +8,8 @@ import {
 import { CacheSettingTypes, SessionRecorderPolling } from './performance-settings';
 import { NotificationSettingsTypes, PostSessionBxTypes } from './notification-settings';
 
+export type SessionCommentMode = 'never' | 'ended_early' | 'always';
+
 /**
  * Enum for settings display categories in the application.
  */
@@ -23,6 +25,7 @@ export enum SettingsDisplayEnum {
  */
 export type ApplicationSettingsTypes = {
   PostSessionBx: PostSessionBxTypes;
+  SessionCommentMode: SessionCommentMode;
   NotificationSettings: NotificationSettingsTypes;
   EnableFileDeletion: boolean;
   EnforceDataFolderName: boolean;
@@ -44,6 +47,7 @@ export type ApplicationSettingsTypes = {
  */
 export const DEFAULT_APPLICATION_SETTINGS: ApplicationSettingsTypes = {
   PostSessionBx: 'AwaitInput',
+  SessionCommentMode: 'ended_early',
   NotificationSettings: 'ShowAll',
   EnableFileDeletion: false,
   EnforceDataFolderName: true,

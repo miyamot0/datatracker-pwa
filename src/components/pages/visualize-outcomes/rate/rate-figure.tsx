@@ -102,7 +102,7 @@ export default function RateFigureVisualization({
     'CHART_ALL',
     {
       frequencyKeys: [],
-      durationKeys: DynamicKeySet.DurationKeys,
+      durationKeys: [...DynamicKeySet.DurationKeys, ...DynamicKeySet.ScorableDurationKeys],
       derivedKeys: [],
     },
   );

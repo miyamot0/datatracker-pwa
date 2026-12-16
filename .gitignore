@@ -12,6 +12,8 @@ dev-dist
 dist
 dist-ssr
 dist-island
+.tauri-pilot/
+src-tauri/target/
 *.local
 .tanstack
 *.tsbuildinfo

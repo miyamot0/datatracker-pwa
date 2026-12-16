@@ -50,7 +50,7 @@ export default function ViewDurationResults({
     'SPREADSHEET_ALL',
     {
       frequencyKeys: LatestKeyset.FrequencyKeys,
-      durationKeys: LatestKeyset.DurationKeys.filter((key) => {
+      durationKeys: [...LatestKeyset.DurationKeys, ...LatestKeyset.ScorableDurationKeys].filter((key) => {
         const showKey = filteredKeys.find((k) => k.KeyName === key.KeyName);
 
         return showKey ? !showKey.Visible : false;

@@ -20,20 +20,12 @@ vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }) => <a>{children}</a>,
 }));
 
-vi.mock('@tanstack/react-hotkeys', () => ({
-  useHotkey: vi.fn(),
-}));
-
 vi.mock('@/components/ui/back-button', () => ({
   default: () => null,
 }));
 
 vi.mock('../session-figure', () => ({
-  default: () => <div data-testid="session-figure" />,
-}));
-
-vi.mock('../session-key-list', () => ({
-  default: () => <div data-testid="session-key-list" />,
+  default: ({ KeysHidden }) => <div data-testid="session-figure" data-visible={String(KeysHidden[0]?.Visible)} />,
 }));
 
 const mockSetLocalCachedPrefs = vi.hoisted(() => vi.fn());
@@ -147,7 +139,7 @@ describe('SessionViewerContent', () => {
 
   it('renders session ended early as No when false', async () => {
     await render(<SessionViewerContent {...defaultProps} />);
-    await expect.element(page.getByText('No')).toBeInTheDocument();
+    await expect.element(page.getByText('Session Ended Early?: No')).toBeInTheDocument();
   });
 
   it('renders session ended early as Yes when true', async () => {
@@ -162,9 +154,9 @@ describe('SessionViewerContent', () => {
     await expect.element(page.getByTestId('session-figure')).toBeInTheDocument();
   });
 
-  it('renders the SessionKeyList stub', async () => {
+  it('renders the session table', async () => {
     await render(<SessionViewerContent {...defaultProps} />);
-    await expect.element(page.getByTestId('session-key-list')).toBeInTheDocument();
+    await expect.element(page.getByRole('button', { name: 'Edit Table Keys Displayed' })).toBeInTheDocument();
   });
 
   it('renders layout content where BackButton appears', async () => {
@@ -230,6 +222,32 @@ describe('SessionViewerContent', () => {
         KeyDescription: ['Hitting'],
         Schedule: 'End on Timer #1',
       });
+    });
+
+    it('keeps table and figure visibility independent', async () => {
+      mockSetLocalCachedPrefs.mockReset();
+      const session = makeExpandedSession();
+      session.Keyset.FrequencyKeys = [{ KeyName: 'a', KeyCode: 65, KeyDescription: 'Hitting' }];
+      session.PlottedKeys = [{
+        KeyType: 'Frequency', KeyName: 'a', KeyCode: 65, KeyDescription: 'Hitting',
+        KeyScheduleRecording: 'Primary', TimePressed: Date.now(), TimeIntoSession: 1,
+      }];
+      await render(<SessionViewerContent {...defaultProps} ExpandedSession={session} />);
+
+      await expect.element(page.getByRole('cell', { name: 'Hitting', exact: true })).toBeInTheDocument();
+      await page.getByRole('button', { name: 'Edit Table Keys Displayed' }).click();
+      await page.getByRole('menuitemcheckbox', { name: 'Frequency: Hitting (a)' }).click();
+      await expect.element(page.getByRole('cell', { name: 'Hitting', exact: true })).not.toBeInTheDocument();
+      await expect.element(page.getByTestId('session-figure')).toHaveAttribute('data-visible', 'true');
+      expect(mockSetLocalCachedPrefs).not.toHaveBeenCalled();
+
+      await page.getByRole('button', { name: 'Edit Keys Displayed' }).click();
+      await page.getByRole('menuitemcheckbox', { name: 'Hitting', exact: true }).click();
+      await expect.element(page.getByTestId('session-figure')).toHaveAttribute('data-visible', 'false');
+      await page.getByRole('button', { name: 'Edit Table Keys Displayed' }).click();
+      await page.getByRole('menuitemcheckbox', { name: 'Frequency: Hitting (a)' }).click();
+      await expect.element(page.getByRole('cell', { name: 'Hitting', exact: true })).toBeInTheDocument();
+      await expect.element(page.getByTestId('session-figure')).toHaveAttribute('data-visible', 'false');
     });
   });
 });

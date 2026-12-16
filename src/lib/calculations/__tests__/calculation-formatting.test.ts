@@ -118,6 +118,13 @@ describe('formatForCsv', () => {
   it('returns an empty CSV for no sessions', () => {
     expect(formatForCsv([])).toBe('');
   });
+
+  it('escapes comments and neutralizes spreadsheet formulas without changing displayed text', () => {
+    const text = '=SUM(A1), "note"\r\nNext line';
+    const data = [makeSessionData({ comments: text })];
+    expect(formatForSpreadsheet(data)[1].at(-1)).toBe(text);
+    expect(formatForCsv(data)).toContain(`,"'=SUM(A1), ""note""\r\nNext line"`);
+  });
 });
 
 // ── Tests ────────────────────────────────────────────────────────────────────
@@ -134,7 +141,7 @@ describe('formatForSpreadsheet', () => {
   it('first row contains base headers when no key columns exist', () => {
     const data = [makeSessionData()];
     const result = formatForSpreadsheet(data);
-    expect(result[0]).toEqual(BASE_HEADERS);
+    expect(result[0]).toEqual([...BASE_HEADERS, 'Comments']);
   });
 
   it('appends frequency column headers after base headers', () => {
@@ -306,6 +313,20 @@ describe('formatForSpreadsheet', () => {
     expect(result[1][3]).toBe('Baseline');
     expect(result[2][0]).toBe('2');
     expect(result[2][3]).toBe('Treatment');
+  });
+
+  it('appends each comment after all key columns and leaves missing comments empty', () => {
+    const key = makeFreqKey();
+    const data = [
+      makeSessionData({ session: 1, frequencyKeys: [key], comments: 'First' }),
+      makeSessionData({ session: 1, frequencyKeys: [key], comments: 'Second' }),
+      makeSessionData({ session: 2, frequencyKeys: [key] }),
+      makeSessionData({ session: 3, frequencyKeys: [key], comments: '' }),
+    ];
+    const result = formatForSpreadsheet(data);
+    expect(result[0].at(-1)).toBe('Comments');
+    expect(result.slice(1).map((row) => row.at(-1))).toEqual(['First', 'Second', '', '']);
+    expect(result.every((row) => row.length === result[0].length)).toBe(true);
   });
 
   it('uses the first session to determine column structure', () => {

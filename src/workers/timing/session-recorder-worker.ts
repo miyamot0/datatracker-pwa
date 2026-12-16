@@ -13,6 +13,7 @@ class SessionRecorderWorker {
   private core: SessionRecorderCore;
   private timerInterval: NodeJS.Timeout | null = null;
   private messageChannel: MessagePort | null = null;
+  private autoEndPending = false;
 
   constructor() {
     this.core = new SessionRecorderCore();
@@ -42,6 +43,7 @@ class SessionRecorderWorker {
     const { systemEvents, startTime } = result;
 
     uiUpdateCounter = 0;
+    this.autoEndPending = false;
 
     this.postMessage({
       type: 'SYSTEM_EVENT',
@@ -69,11 +71,11 @@ class SessionRecorderWorker {
     this.timerInterval = setInterval(() => {
       const { shouldEnd, timerUpdate } = this.core.updateTimers();
 
-      // Fire end session if needed before updating timers
-      if (shouldEnd) {
-        this.endSession('Completed');
-        return;
+      if (shouldEnd && !this.autoEndPending) {
+        this.autoEndPending = true;
+        this.postMessage({ type: 'AUTO_END_PENDING' });
       }
+      if (this.autoEndPending) return;
 
       // Throttled UI updates - only send UI updates every UI_UPDATE_INTERVAL
       uiUpdateCounter += TIME_DELTA;
@@ -102,9 +104,12 @@ class SessionRecorderWorker {
   /**
    * Switches the active timer to the specified timer
    */
-  switchTimer(timer: 'Primary' | 'Secondary' | 'Tertiary') {
-    const systemEvents = this.core.switchTimer(timer);
-    if (!systemEvents) return;
+  switchTimer(timer: 'Primary' | 'Secondary' | 'Tertiary', timestamp?: number) {
+    const systemEvents = this.core.switchTimer(timer, timestamp);
+    if (!systemEvents) {
+      this.checkReplayedAutomaticEnd();
+      return;
+    }
 
     this.postMessage({
       type: 'SYSTEM_EVENT',
@@ -114,14 +119,18 @@ class SessionRecorderWorker {
         activeSpecialKey: this.core.getState().activeSpecialKey,
       },
     });
+    this.checkReplayedAutomaticEnd();
   }
 
   /**
    * Switches to a special duration key timer
    */
-  switchToSpecialKey(keyName: string) {
-    const systemEvents = this.core.switchToSpecialKey(keyName);
-    if (!systemEvents) return;
+  switchToSpecialKey(keyName: string, timestamp?: number) {
+    const systemEvents = this.core.switchToSpecialKey(keyName, timestamp);
+    if (!systemEvents) {
+      this.checkReplayedAutomaticEnd();
+      return;
+    }
 
     this.postMessage({
       type: 'SYSTEM_EVENT',
@@ -131,32 +140,49 @@ class SessionRecorderWorker {
         activeSpecialKey: this.core.getState().activeSpecialKey,
       },
     });
+    this.checkReplayedAutomaticEnd();
   }
 
   /**
    * Processes a key event
    */
-  processKey(keyName: string, keyCode: number) {
-    const result = this.core.processKey(keyName, keyCode);
-    if (!result) return;
+  processKey(keyName: string, keyCode: number, timestamp?: number) {
+    const result = this.core.processKey(keyName, keyCode, timestamp);
+    if (!result) {
+      this.checkReplayedAutomaticEnd();
+      return;
+    }
 
     this.postMessage({
       type: 'KEY_PROCESSED',
       payload: result,
     });
+    this.checkReplayedAutomaticEnd();
   }
 
   /**
    * Deletes the last recorded key event
    */
-  deleteLastKey() {
-    const result = this.core.deleteLastKey();
-    if (!result) return;
+  deleteLastKey(timestamp?: number) {
+    const result = this.core.deleteLastKey(timestamp);
+    if (!result) {
+      this.checkReplayedAutomaticEnd();
+      return;
+    }
 
     this.postMessage({
       type: 'KEY_DELETED',
       payload: result,
     });
+    this.checkReplayedAutomaticEnd();
+  }
+
+  /** Opens the acknowledgement barrier if replay uncovered an automatic endpoint. */
+  private checkReplayedAutomaticEnd() {
+    if (this.core.takeReplayedAutomaticEnd() && !this.autoEndPending) {
+      this.autoEndPending = true;
+      this.postMessage({ type: 'AUTO_END_PENDING' });
+    }
   }
 
   /**
@@ -164,6 +190,52 @@ class SessionRecorderWorker {
    */
   stopSession(reason: 'Completed' | 'Cancelled') {
     this.endSession(reason);
+  }
+
+  /**
+   * Rechecks and finalizes a pending automatic endpoint after queued inputs.
+   * @param atOrBefore - Optional latest eligible endpoint, in epoch milliseconds.
+   */
+  confirmAutoEnd(atOrBefore?: number) {
+    if (!this.autoEndPending) return;
+    const result = this.core.completeAutomatically(atOrBefore);
+    if (!result) {
+      if (atOrBefore === undefined) this.autoEndPending = false;
+      return;
+    }
+    this.autoEndPending = false;
+    if (this.timerInterval) {
+      clearInterval(this.timerInterval);
+      this.timerInterval = null;
+    }
+    this.postMessage({ type: 'SESSION_ENDED', payload: result });
+  }
+
+  /**
+   * Returns a non-destructive Escape-time snapshot, or an explicit error.
+   * Finalizes a pending automatic endpoint first if it is at or before the request.
+   * @param timestamp - Escape time as milliseconds since the Unix epoch.
+   */
+  requestEndSnapshot(timestamp: number) {
+    if (this.autoEndPending) this.confirmAutoEnd(timestamp);
+    const snapshot = this.core.snapshotSession(timestamp);
+    if (!snapshot) {
+      this.postMessage({
+        type: 'SESSION_END_SNAPSHOT_ERROR',
+        payload: {
+          errorCode: 'SNAPSHOT_UNAVAILABLE',
+          errorMessage: 'The requested snapshot is outside the available session history.',
+        },
+        timestamp,
+      });
+      return;
+    }
+
+    this.postMessage({
+      type: 'SESSION_END_SNAPSHOT',
+      payload: snapshot,
+      timestamp,
+    });
   }
 
   /**
@@ -220,23 +292,31 @@ self.onmessage = (event: MessageEvent<WorkerMessage>) => {
         worker.stopSession(payload.reason);
       }
       break;
+    case 'CONFIRM_AUTO_END':
+      worker.confirmAutoEnd();
+      break;
+    case 'REQUEST_END_SNAPSHOT':
+      if (typeof payload?.timestamp === 'number' && Number.isFinite(payload.timestamp)) {
+        worker.requestEndSnapshot(payload.timestamp);
+      }
+      break;
     case 'SWITCH_TIMER':
       if (payload?.timer) {
-        worker.switchTimer(payload.timer);
+        worker.switchTimer(payload.timer, payload.timestamp);
       }
       break;
     case 'SWITCH_SPECIAL_KEY':
       if (payload?.specialKeyName) {
-        worker.switchToSpecialKey(payload.specialKeyName);
+        worker.switchToSpecialKey(payload.specialKeyName, payload.timestamp);
       }
       break;
     case 'PROCESS_KEY':
       if (payload?.keyName !== undefined && payload?.keyCode !== undefined) {
-        worker.processKey(payload.keyName, payload.keyCode);
+        worker.processKey(payload.keyName, payload.keyCode, payload.timestamp);
       }
       break;
     case 'DELETE_LAST_KEY':
-      worker.deleteLastKey();
+      worker.deleteLastKey(payload?.timestamp);
       break;
   }
 };

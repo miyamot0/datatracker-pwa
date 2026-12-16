@@ -17,6 +17,21 @@ const keyEntry = {
 };
 
 describe('ChartLegendContent', () => {
+  it('renders duplicate and unnamed aim line entries with their line styles', async () => {
+    await render(<ChartLegendContent payload={[
+      { kind: 'aimLine', value: 'Goal', color: '#ff0000', lineType: 'dotted' },
+      { kind: 'aimLine', value: 'Goal', color: '#000000', lineType: 'solid' },
+      { kind: 'aimLine', value: '', color: '#0000ff', lineType: 'dashed' },
+    ]} />);
+    const items = document.querySelectorAll('.recharts-legend-item');
+    expect(items).toHaveLength(3);
+    expect(items[0].querySelector('line')?.getAttribute('stroke-dasharray')).toBe('2 3');
+    expect(items[0].querySelector('line')?.getAttribute('stroke')).toBe('#ff0000');
+    expect(items[1].querySelector('line')?.hasAttribute('stroke-dasharray')).toBe(false);
+    expect(items[2].querySelector('line')?.getAttribute('stroke-dasharray')).toBe('8 4');
+    expect(items[2].querySelector('.recharts-legend-item-text')?.textContent).toBe('');
+  });
+
   it('renders nothing but an empty list when there is no payload', async () => {
     await render(<ChartLegendContent />);
 

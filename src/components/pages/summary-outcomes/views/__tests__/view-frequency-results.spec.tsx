@@ -20,10 +20,6 @@ vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }: any) => <a>{children}</a>,
 }));
 
-vi.mock('@tanstack/react-hotkeys', () => ({
-  useHotkey: vi.fn(),
-}));
-
 vi.mock('@/components/ui/back-button', () => ({
   default: () => null,
 }));
@@ -40,13 +36,15 @@ vi.mock('@/lib/calculations/calculation-helpers', () => ({
   convertLegacyTimerType: vi.fn(() => 'Total'),
 }));
 
-vi.mock('@/lib/calculations/calculation-formatting', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/calculations/calculation-formatting')>()),
-  formatForSpreadsheet: vi.fn(() => [
-    ['Session', 'Condition'],
-    ['1', 'Baseline'],
-  ]),
-}));
+vi.mock('@/lib/calculations/calculation-formatting', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/calculations/calculation-formatting')>();
+  return {
+    ...actual,
+    formatForSpreadsheet: vi.fn((data: ProcessedSessionData[]) =>
+      data.length ? actual.formatForSpreadsheet(data) : [['Session', 'Condition'], ['1', 'Baseline']],
+    ),
+  };
+});
 
 const mockSetLocalCachedPrefs = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/local_storage', () => ({
@@ -178,6 +176,7 @@ describe('ViewFrequencyResults', () => {
           frequencyKeys: [],
           durationKeys: [],
           derivedKeys: [],
+          comments: '=Frequency note, "quoted"',
         },
       ]);
       await renderFreq();
@@ -187,6 +186,7 @@ describe('ViewFrequencyResults', () => {
       if (!(downloaded instanceof Blob)) throw new Error('Expected a CSV Blob download');
       expect(downloaded.type).toBe('text/csv');
       expect(await downloaded.text()).toContain(`,"'=1+1","Collector, ""One""","Clinician",`);
+      expect(await downloaded.text()).toContain(`,"'=Frequency note, ""quoted"""`);
     });
 
     it('clicking the JSON Download button calls URL.createObjectURL', async () => {
@@ -195,6 +195,32 @@ describe('ViewFrequencyResults', () => {
       const downloadBtns = await page.getByRole('button', { name: /download/i }).all();
       await downloadBtns[1].click();
       expect(URL.createObjectURL).toHaveBeenCalled();
+    });
+
+    it('shows the final comments column and includes comments in the JSON download', async () => {
+      mockProcessFrequency.mockReturnValueOnce([
+        {
+          session: 1, date: new Date('2024-01-15T10:30:00'), condition: 'Baseline',
+          collector: 'Collector', therapist: 'Clinician', timerType: 'Total', timerLabel: 'Session',
+          timerDuration: 10, frequencyKeys: [], durationKeys: [], derivedKeys: [], comments: 'Frequency note',
+        },
+        {
+          session: 2, date: new Date('2024-01-15T10:30:00'), condition: 'Baseline',
+          collector: 'Collector', therapist: 'Clinician', timerType: 'Total', timerLabel: 'Session',
+          timerDuration: 10, frequencyKeys: [], durationKeys: [], derivedKeys: [], comments: '',
+        },
+      ]);
+      const { container } = await renderFreq();
+      expect(container.querySelector('thead th:last-child')?.textContent).toBe('Comments');
+      expect(Array.from(container.querySelectorAll('tbody tr td:last-child'), (cell) => cell.textContent)).toEqual([
+        'Frequency note', '',
+      ]);
+      await page.getByRole('button', { name: /download/i }).nth(1).click();
+      const downloaded = vi.mocked(URL.createObjectURL).mock.calls.at(-1)?.[0];
+      if (!(downloaded instanceof Blob)) throw new Error('Expected a JSON Blob download');
+      expect(JSON.parse(await downloaded.text()).map((item: ProcessedSessionData) => item.comments)).toEqual([
+        'Frequency note', '',
+      ]);
     });
 
     it('clicking Edit Keys Displayed opens the dropdown', async () => {

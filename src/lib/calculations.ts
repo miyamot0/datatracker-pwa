@@ -39,6 +39,7 @@ function processSessionData(
     timerType: options.timer.timerType,
     timerLabel: getUnifiedTimerLabel(options),
     timerDuration: getUnifiedTimerMinutes(result, options),
+    ...(options.outputFormat === 'spreadsheet' ? { comments: result.Comments ?? '' } : {}),
     frequencyKeys: [],
     durationKeys: [],
     derivedKeys: [],
@@ -48,7 +49,7 @@ function processSessionData(
     processed.frequencyKeys = processFrequencyKeys(result, keyset, options);
   }
 
-  if (options.keyTypes.duration && keyset.DurationKeys.length > 0) {
+  if (options.keyTypes.duration && (keyset.DurationKeys.length > 0 || keyset.ScorableDurationKeys.length > 0)) {
     processed.durationKeys = processDurationKeys(result, keyset, options);
   }
 

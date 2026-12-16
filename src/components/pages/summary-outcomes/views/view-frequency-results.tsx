@@ -54,7 +54,7 @@ export default function ViewFrequencyResults({
 
         return showKey ? !showKey.Visible : false;
       }),
-      durationKeys: LatestKeyset.DurationKeys,
+      durationKeys: [...LatestKeyset.DurationKeys, ...LatestKeyset.ScorableDurationKeys],
       derivedKeys: LatestKeyset.DerivedKeys.filter((key) => {
         const showKey = filteredKeys.find((k) => k.KeyDescription === key.name);
 

@@ -2,7 +2,7 @@ import { defineConfig, configDefaults, TestProjectConfiguration } from 'vitest/c
 import path from 'path';
 import { playwright } from '@vitest/browser-playwright';
 import tailwindcss from '@tailwindcss/vite';
-import { CoverageV8Options } from 'vitest/node';
+import { CoverageOptions } from 'vitest/node';
 import { loadEnv } from 'vite';
 import { prerenderDocsPlugin } from './scripts/plugins/prerender-docs.ts';
 import { saveWebp } from './scripts/commands/save-webp.ts';
@@ -38,7 +38,7 @@ const componentProj: TestProjectConfiguration = {
   },
 };
 
-// On-demand capture of documentation screenshots; enabled via CAPTURE_SCREENSHOTS=1 (see `npm run screenshots`).
+// On-demand capture of documentation screenshots; enabled via CAPTURE_SCREENSHOTS=1.
 const screenshotProj: TestProjectConfiguration = {
   ...componentProj,
   test: {
@@ -103,7 +103,7 @@ export default defineConfig(({ command, mode }) => {
     ? [logicProj]
     : [componentProj, logicProj, workerProj, ...(captureScreenshots ? [screenshotProj] : [])];
 
-  const coverage: CoverageV8Options | undefined = isVercel
+  const coverage: CoverageOptions | undefined = isVercel
     ? {
       provider: 'v8',
       reporter: [],
@@ -140,7 +140,6 @@ export default defineConfig(({ command, mode }) => {
       projects: projects,
       reporters: ['default'],
       coverage: coverage,
-      pool: 'vmThreads',
 
       onConsoleLog(log: string, type: 'stdout' | 'stderr') {
         if (type === 'stderr') return false; // Note: Let things fail silently when expected

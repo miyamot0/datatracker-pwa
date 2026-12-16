@@ -58,11 +58,11 @@ describe('SettingsTabNotifications', () => {
     await expect.element(page.getByText(/Select the range and level of visual tooltips provided/i)).toBeInTheDocument();
   });
 
-  it('renders two Select triggers', async () => {
+  it('renders three Select triggers', async () => {
     await renderWithTabs();
     await expect.element(page.getByRole('combobox').first()).toBeInTheDocument();
     const triggers = await page.getByRole('combobox').all();
-    expect(triggers).toHaveLength(2);
+    expect(triggers).toHaveLength(3);
   });
 
   describe('select interactions', () => {
@@ -124,6 +124,14 @@ describe('SettingsTabNotifications', () => {
       await page.getByRole('option', { name: 'Show All Tooltips' }).click();
       expect(mockSetSettings).toHaveBeenCalledWith(expect.objectContaining({ EnableToolTip: true }));
       expect(mockSaveSettings).toHaveBeenCalled();
+    });
+
+    it('saves the selected session comment mode', async () => {
+      await renderWithProvider();
+      await page.getByRole('combobox', { name: 'Session Comments' }).click();
+      await page.getByRole('option', { name: 'Always' }).click();
+      expect(mockSetSettings).toHaveBeenCalledWith(expect.objectContaining({ SessionCommentMode: 'always' }));
+      expect(mockSaveSettings).toHaveBeenCalledWith(expect.objectContaining({ SessionCommentMode: 'always' }));
     });
   });
 });

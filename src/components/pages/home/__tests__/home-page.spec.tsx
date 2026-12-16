@@ -15,7 +15,7 @@ vi.mock('@/hooks/use-folder-context', () => ({
   useFolderHandleContext: () => mockFolderHandle.useFolderHandleContext(),
 }));
 
-vi.mock('react-use-pwa-install', () => ({
+vi.mock('@/hooks/use-pwa-install', () => ({
   usePWAInstall: () => mockUsePWAInstall(),
 }));
 

@@ -27,6 +27,16 @@ describe('parseSavedSessionResult', () => {
     expect(result?.SpecialKeyTimers).toEqual({ Space: 4 });
   });
 
+  it('accepts absent, null, empty, and populated comments without accepting other types', () => {
+    expect(parseSavedSessionResult(validResult())?.Comments).toBeUndefined();
+    const nullCommentResult = parseSavedSessionResult({ ...validResult(), Comments: null });
+    expect(nullCommentResult).not.toBeNull();
+    expect(nullCommentResult?.Comments).toBeUndefined();
+    expect(parseSavedSessionResult({ ...validResult(), Comments: '' })?.Comments).toBe('');
+    expect(parseSavedSessionResult({ ...validResult(), Comments: 'A note' })?.Comments).toBe('A note');
+    expect(parseSavedSessionResult({ ...validResult(), Comments: 42 })).toBeNull();
+  });
+
   it('returns null for non-object input', () => {
     expect(parseSavedSessionResult(null)).toBeNull();
     expect(parseSavedSessionResult('text')).toBeNull();

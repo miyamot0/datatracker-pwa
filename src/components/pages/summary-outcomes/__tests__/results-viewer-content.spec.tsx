@@ -1,10 +1,8 @@
 import { render } from 'vitest-browser-react';
 import { page } from 'vitest/browser';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ComponentProps } from 'react';
 import { createNewKeySet } from '@/lib/keyset';
-
-const mockFilteredSessionScoringOptions = vi.hoisted(() => vi.fn());
 
 vi.mock('@/components/ui/select', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/components/ui/select')>();
@@ -21,6 +19,8 @@ vi.mock('@/components/ui/select', async (importOriginal) => {
         ) : (
           <>
             <button onClick={() => onValueChange('End on Timer #1')}>Set Fixed Schedule</button>
+            <button onClick={() => onValueChange('End on Primary Timer')}>Set Total Schedule</button>
+            <button onClick={() => onValueChange('End on Special')}>Set Special Timer</button>
             <button onClick={() => onValueChange('Score by Special')}>Set Special Schedule</button>
             <button onClick={() => onValueChange('Unknown Value')}>Set Unknown Schedule</button>
           </>
@@ -38,26 +38,20 @@ vi.mock('@/components/ui/select', async (importOriginal) => {
 
 vi.mock('../views/view-frequency-results', () => ({
   default: ({ SessionTimer, Results }: any) => (
-    <div data-testid="freq-view">
-      freq:{SessionTimer}:{Results.map((r: any) => r.SessionSettings.Session).join(',')}
-    </div>
+    <>
+      <div data-testid="freq-view">freq:{SessionTimer}:{Results.map((r: any) => r.SessionSettings.Session).join(',')}</div>
+      <span data-testid="freq-comments">{Results.map((r: any) => r.Comments).join('|')}</span>
+    </>
   ),
 }));
 
 vi.mock('../views/view-duration-results', () => ({
   default: ({ SessionTimer, Results }: any) => (
-    <div data-testid="dur-view">
-      dur:{SessionTimer}:{Results.map((r: any) => r.SessionSettings.Session).join(',')}
-    </div>
+    <>
+      <div data-testid="dur-view">dur:{SessionTimer}:{Results.map((r: any) => r.SessionSettings.Session).join(',')}</div>
+      <span data-testid="dur-comments">{Results.map((r: any) => r.Comments).join('|')}</span>
+    </>
   ),
-}));
-
-vi.mock('@/types/schedules', () => ({
-  ScheduleMappingOptions: [
-    { value: 'End on Primary Timer', label: 'Score Total Time' },
-    { value: 'End on Timer #1', label: 'Score Timer #1 Time' },
-  ],
-  filteredSessionScoringOptions: mockFilteredSessionScoringOptions,
 }));
 
 import ResultsViewerContent from '../results-viewer-content';
@@ -98,20 +92,6 @@ const renderPage = (props?: Partial<ComponentProps<typeof ResultsViewerContent>>
   );
 
 describe('ResultsViewerContent', () => {
-  beforeEach(() => {
-    mockFilteredSessionScoringOptions.mockReset();
-    mockFilteredSessionScoringOptions.mockImplementation((_s: unknown, _k: unknown, filterMain: boolean) => {
-      if (filterMain) {
-        return [
-          { value: 'End on Timer #1', label: 'Score Timer #1 Time' },
-          { value: 'Score by Special', label: 'Score by Special' },
-        ];
-      }
-
-      return [{ value: 'Score by Special', label: 'Score by Special' }];
-    });
-  });
-
   it('renders filters and initially shows sorted primary results in both result views', async () => {
     await renderPage();
 
@@ -119,6 +99,35 @@ describe('ResultsViewerContent', () => {
     await expect.element(page.getByText('Score By Schedule:')).toBeInTheDocument();
     await expect.element(page.getByTestId('freq-view')).toHaveTextContent('freq:End on Primary Timer:1,2');
     await expect.element(page.getByTestId('dur-view')).toHaveTextContent('dur:End on Primary Timer:1,2');
+  });
+
+  it('orders enabled numbered timers before Total and custom or scoring keys', async () => {
+    await renderPage({ Settings: { ...settings, TimerThreeDisplay: 'show' } });
+
+    expect(Array.from(document.querySelectorAll('[data-value]')).map((item) => item.textContent)).toEqual([
+      'Primary Data Collector',
+      'Reliability Data Collector',
+      'Score Timer #1 Time',
+      'Score Timer #2 Time',
+      'Score Timer #3 Time',
+      'Score Total Time',
+      'Score Special',
+      'Score by Special',
+    ]);
+  });
+
+  it('keeps hidden numbered timers out of the ordered scoring options', async () => {
+    await renderPage({ Settings: { ...settings, TimerTwoDisplay: 'hide', TimerThreeDisplay: 'show' } });
+
+    expect(Array.from(document.querySelectorAll('[data-value]')).map((item) => item.textContent)).toEqual([
+      'Primary Data Collector',
+      'Reliability Data Collector',
+      'Score Timer #1 Time',
+      'Score Timer #3 Time',
+      'Score Total Time',
+      'Score Special',
+      'Score by Special',
+    ]);
   });
 
   it('changes role to reliability and filters downstream result views', async () => {
@@ -139,13 +148,49 @@ describe('ResultsViewerContent', () => {
     await expect.element(page.getByTestId('dur-view')).toHaveTextContent('dur:End on Timer #1:1,2');
   });
 
-  it('changes schedule to special key option and hides duration view', async () => {
+  it('can select Total after a numbered timer', async () => {
+    await renderPage();
+    await page.getByRole('button', { name: 'Set Fixed Schedule' }).click();
+    await page.getByRole('button', { name: 'Set Total Schedule' }).click();
+    await expect.element(page.getByTestId('freq-view')).toHaveTextContent('freq:End on Primary Timer:1,2');
+    await expect.element(page.getByTestId('dur-view')).toHaveTextContent('dur:End on Primary Timer:1,2');
+  });
+
+  it('passes matching session comments through role and schedule changes', async () => {
+    await renderPage({
+      Results: [
+        { SessionSettings: { Session: 2, Role: 'Primary' }, Comments: 'Second' },
+        { SessionSettings: { Session: 1, Role: 'Primary' }, Comments: 'First' },
+        { SessionSettings: { Session: 1, Role: 'Reliability' }, Comments: 'Reliability note' },
+      ] as any,
+    });
+
+    await expect.element(page.getByTestId('freq-comments')).toHaveTextContent('First|Second');
+    await expect.element(page.getByTestId('dur-comments')).toHaveTextContent('First|Second');
+    await page.getByRole('button', { name: 'Set Fixed Schedule' }).click();
+    await expect.element(page.getByTestId('freq-comments')).toHaveTextContent('First|Second');
+    await expect.element(page.getByTestId('dur-comments')).toHaveTextContent('First|Second');
+    await page.getByRole('button', { name: 'Set Reliability Role' }).click();
+    await expect.element(page.getByTestId('freq-comments')).toHaveTextContent('Reliability note');
+    await expect.element(page.getByTestId('dur-comments')).toHaveTextContent('Reliability note');
+  });
+
+  it.each([
+    ['Set Special Timer', 'End on Special'],
+    ['Set Special Schedule', 'Score by Special'],
+  ])('shows both result views for %s', async (button, schedule) => {
     await renderPage();
 
-    await page.getByRole('button', { name: 'Set Special Schedule' }).click();
+    await page.getByRole('button', { name: button }).click();
 
-    await expect.element(page.getByTestId('freq-view')).toHaveTextContent('freq:Score by Special:1,2');
-    expect(await page.getByTestId('dur-view').query()).toBeNull();
+    await expect.element(page.getByTestId('freq-view')).toHaveTextContent(`freq:${schedule}:1,2`);
+    await expect.element(page.getByTestId('dur-view')).toHaveTextContent(`dur:${schedule}:1,2`);
+  });
+
+  it('shows duration results when only scorable duration keys exist', async () => {
+    await renderPage({ Keyset: { ...keysetWithBoth, DurationKeys: [] } });
+    await page.getByRole('button', { name: 'Set Special Schedule' }).click();
+    await expect.element(page.getByTestId('dur-view')).toHaveTextContent('dur:Score by Special:1,2');
   });
 
   it('ignores unknown schedule and keeps previous state', async () => {
@@ -164,6 +209,7 @@ describe('ResultsViewerContent', () => {
         ...keysetWithBoth,
         FrequencyKeys: [],
         DurationKeys: [],
+        ScorableDurationKeys: [],
       } as any,
     });
 

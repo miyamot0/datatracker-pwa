@@ -8,7 +8,7 @@ export type UnifiedTimerType =
   | 'Timer1' // TimerOne - Primary schedule
   | 'Timer2' // TimerTwo - Secondary schedule
   | 'Timer3' // TimerThree - Tertiary schedule
-  | { type: 'Special'; keyName: string }; // Special duration key timer
+  | { type: 'Special'; keyName: string; source?: 'system' | 'duration' }; // Special duration key timer
 
 /**
  * Timer configuration for processing sessions
@@ -76,6 +76,7 @@ export interface ProcessedSessionData {
   timerType: UnifiedTimerType;
   timerLabel: string;
   timerDuration: number; // in minutes
+  comments?: string; // Included in spreadsheet results
 
   frequencyKeys: ProcessedKeyResult[];
   durationKeys: ProcessedKeyResult[];

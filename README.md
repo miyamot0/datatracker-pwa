@@ -1,4 +1,4 @@
-![Static Badge Lines](<https://img.shields.io/badge/Coverage_(Lines)-98.84_Percent-green>) ![Static Badge Branches](<https://img.shields.io/badge/Coverage_(Branches)-95.45_Percent-green>) ![Static Badge Functions](<https://img.shields.io/badge/Coverage_(Functions)-99.37_Percent-green>)
+![Static Badge Lines](<https://img.shields.io/badge/Coverage_(Lines)-98.27_Percent-green>) ![Static Badge Branches](<https://img.shields.io/badge/Coverage_(Branches)-94.20_Percent-green>) ![Static Badge Functions](<https://img.shields.io/badge/Coverage_(Functions)-99.24_Percent-green>)
 
 ![Static Badge Version](https://img.shields.io/badge/Version-0.5.16-blue) ![Static Badge License](https://img.shields.io/badge/License-Apache_2.0-purple)
 
@@ -153,7 +153,9 @@ Gilroy, S. P. (2017-Present). DataTracker3. [Repo (GPL-3)](https://github.com/mi
  
 @radix-ui/react-tooltip (1.4.1). Copyright n/a -- MIT Licensed: [Repo](https://github.com/radix-ui/primitives.git) 
  
-@tanstack/react-hotkeys (0.10.0). Copyright Tanner Linsley -- MIT Licensed: [Repo](https://github.com/TanStack/hotkeys.git) 
+@tanstack/highlight (1.2.0). Copyright TanStack -- MIT Licensed: [Repo](https://github.com/TanStack/highlight.git) 
+ 
+@tanstack/markdown (1.0.0). Copyright n/a -- MIT Licensed: [Repo](https://github.com/TanStack/markdown.git) 
  
 @tanstack/react-query (5.104.5). Copyright tannerlinsley -- MIT Licensed: [Repo](https://github.com/TanStack/query.git) 
  
@@ -161,7 +163,7 @@ Gilroy, S. P. (2017-Present). DataTracker3. [Repo (GPL-3)](https://github.com/mi
  
 @tanstack/react-table (8.21.3). Copyright Tanner Linsley -- MIT Licensed: [Repo](https://github.com/TanStack/table.git) 
  
-class-variance-authority (0.7.1). Copyright Joe Bell (https://joebell.co.uk) -- Apache-2.0 Licensed: [Repo](https://github.com/joe-bell/cva.git) 
+@tauri-apps/plugin-opener (2.7.3). Copyright n/a -- MIT OR Apache-2.0 Licensed: [Repo](https://github.com/tauri-apps/plugins-workspace.git) 
  
 clsx (2.1.1). Copyright Luke Edwards luke.edwards05@gmail.com https://lukeed.com -- MIT Licensed: [Repo](https://github.com/lukeed/clsx.git) 
  
@@ -173,9 +175,7 @@ react (19.3.1). Copyright n/a -- MIT Licensed: [Repo](https://github.com/react/r
  
 react-dom (19.3.1). Copyright n/a -- MIT Licensed: [Repo](https://github.com/react/react.git) 
  
-react-hook-form (7.91.0). Copyright Beier(Bill) Luo <bluebill1049@hotmail.com> -- MIT Licensed: [Repo](https://github.com/react-hook-form/react-hook-form.git) 
- 
-react-use-pwa-install (1.0.3). Copyright Filip Chalupa chalupa.filip@gmail.com https://www.npmjs.com/~onset -- ISC Licensed: [Repo](https://github.com/FilipChalupa/react-use-pwa-install.git) 
+react-hook-form (7.91.0). Copyright Beier(Bill) Luo <bluebill1049@hotmail.com> -- MIT Licensed: [Repo](https://github.com/react-hook-form/react-hook-form) 
  
 recharts (3.10.1). Copyright recharts group -- MIT Licensed: [Repo](https://github.com/recharts/recharts.git) 
  

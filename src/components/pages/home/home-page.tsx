@@ -11,7 +11,7 @@ import {
 import { ScrollArea } from '@/components/ui/scroll-area';
 import licenseInformation from '@/assets/licenses.json';
 import { cn } from '@/lib/utils';
-import { usePWAInstall } from 'react-use-pwa-install';
+import { usePWAInstall } from '@/hooks/use-pwa-install';
 import { useEffect, useState } from 'react';
 import { isOnMobilePlatform } from '@/lib/user-agent';
 import ImageCarousel from './views/img-carousel';

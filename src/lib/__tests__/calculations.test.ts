@@ -3,6 +3,9 @@ import { PROCESSING_TEMPLATES, processMultipleSessionDataWithKeys } from '../cal
 import type { SavedSessionResult } from '../dtos/session-results';
 import type { KeySet } from '@/types/keyset/core';
 import type { LogicState } from '../logic';
+import type { KeyManageType, KeyTiming } from '@/types/timing';
+import { prepareProportionDataUniversal, prepareRateDataUniversal } from '../graphing/data-preparation';
+import { convertLegacyTimerType } from '../calculations/calculation-helpers';
 
 // --- Shared Fixtures ---
 
@@ -173,6 +176,169 @@ describe('PROCESSING_TEMPLATES', () => {
 // --- processMultipleSessionDataWithKeys ---
 
 describe('processMultipleSessionDataWithKeys', () => {
+  it('scores duration overlap and bouts within special and scorable reference periods', () => {
+    const start = new Date(baseSession.SessionStart).getTime();
+    const event = (name: string, seconds: number, type: KeyManageType['KeyType']): KeyManageType => ({
+      KeyName: name,
+      KeyCode: 1,
+      KeyDescription: name,
+      KeyType: type,
+      KeyScheduleRecording: 'Primary',
+      TimePressed: new Date(start + seconds * 1000),
+      TimeIntoSession: seconds,
+    });
+    const outsideKey = { KeyCode: 4, KeyName: 'Outside', KeyDescription: 'Outside' };
+    const scoringKey = { KeyCode: 5, KeyName: 'Scoring', KeyDescription: 'Other Period' };
+    const keyset: KeySet = {
+      ...fullKeyset,
+      FrequencyKeys: [],
+      DerivedKeys: [],
+      DurationKeys: [durKey, outsideKey],
+      SpecialDurationKeys: [{ KeyCode: 3, KeyName: 'Special', KeyDescription: 'Period' }],
+      ScorableDurationKeys: [scoringKey],
+    };
+    const session: SavedSessionResult = {
+      ...baseSession,
+      Keyset: keyset,
+      SessionEnd: new Date(start + 120_000).toISOString(),
+      SystemKeyPresses: [20, 40, 60, 90, 100].map((time) => event('Special', time, 'System')),
+      DurationKeyPresses: [
+        ...[0, 5, 10, 70, 85, 110].map((time) => event('SIB', time, 'Duration')),
+        ...[1, 2].map((time) => event('Outside', time, 'Duration')),
+        ...[15, 30, 50, 80].map((time) => event('Scoring', time, 'Duration')),
+      ],
+    };
+    const [special] = processMultipleSessionDataWithKeys(
+      [session], keyset, convertLegacyTimerType('End on Period', keyset), 'SPREADSHEET_ALL',
+    );
+    expect(special.timerDuration).toBeCloseTo(70 / 60);
+    expect(special.durationKeys[0]).toMatchObject({ rawValue: 45, bouts: 4, averageBout: 11.25 });
+    expect(special.durationKeys[0].percentage).toBeCloseTo(45 / 70 * 100);
+    expect(special.durationKeys[1]).toMatchObject({ rawValue: 0, bouts: 0, averageBout: 0 });
+    expect(special.durationKeys[2]).toMatchObject({ rawValue: 30, bouts: 2, averageBout: 15 });
+
+    const [scoring] = processMultipleSessionDataWithKeys(
+      [session], keyset, convertLegacyTimerType('Score by Other Period', keyset), 'SPREADSHEET_ALL',
+    );
+    expect(scoring.timerDuration).toBeCloseTo(45 / 60);
+    expect(scoring.durationKeys[0]).toMatchObject({ rawValue: 35, bouts: 2, averageBout: 17.5 });
+    expect(scoring.durationKeys[0].percentage).toBeCloseTo(35 / 45 * 100);
+    expect(scoring.durationKeys[2]).toMatchObject({ rawValue: 45, percentage: 100, bouts: 2, averageBout: 22.5 });
+
+    const onlyScorable = { ...keyset, DurationKeys: [] };
+    const [only] = processMultipleSessionDataWithKeys(
+      [session], onlyScorable, convertLegacyTimerType('Score by Other Period', onlyScorable), 'SPREADSHEET_ALL',
+    );
+    expect(only.durationKeys).toHaveLength(1);
+    expect(only.durationKeys[0]).toMatchObject({ rawValue: 45, percentage: 100, bouts: 2 });
+
+    const sharedName = { ...keyset, ScorableDurationKeys: [{ ...scoringKey, KeyName: 'Special' }] };
+    const sharedNameSession: SavedSessionResult = {
+      ...session,
+      DurationKeyPresses: session.DurationKeyPresses.map((press) =>
+        press.KeyName === 'Scoring' ? { ...press, KeyName: 'Special' } : press,
+      ),
+    };
+    const [sameNameScoring] = processMultipleSessionDataWithKeys(
+      [sharedNameSession], sharedName, convertLegacyTimerType('Score by Other Period', sharedName), 'SPREADSHEET_ALL',
+    );
+    expect(sameNameScoring.timerDuration).toBeCloseTo(45 / 60);
+    expect(sameNameScoring.durationKeys[0].rawValue).toBe(35);
+
+    const [absent] = processMultipleSessionDataWithKeys(
+      [{ ...session, SystemKeyPresses: [] }], keyset,
+      convertLegacyTimerType('End on Period', keyset), 'SPREADSHEET_ALL',
+    );
+    expect(absent.durationKeys[0]).toMatchObject({ rawValue: 0, bouts: 0, averageBout: 0 });
+    expect(absent.durationKeys[0].percentage).toBeUndefined();
+
+    const adjacent: SavedSessionResult = {
+      ...session,
+      SystemKeyPresses: [20, 40, 40, 60].map((time) => event('Special', time, 'System')),
+      DurationKeyPresses: [10, 40, 40, 70].map((time) => event('SIB', time, 'Duration')),
+    };
+    const [continuous] = processMultipleSessionDataWithKeys(
+      [adjacent], keyset, convertLegacyTimerType('End on Period', keyset), 'SPREADSHEET_ALL',
+    );
+    expect(continuous.durationKeys[0]).toMatchObject({ rawValue: 40, percentage: 100, bouts: 1, averageBout: 40 });
+
+    const timer = convertLegacyTimerType('End on Period', keyset);
+    expect(() => processMultipleSessionDataWithKeys(
+      [{ ...session, SessionStart: 'invalid' }], keyset, timer, 'SPREADSHEET_ALL',
+    )).toThrow('invalid session start or end');
+    expect(() => processMultipleSessionDataWithKeys(
+      [{ ...session, SystemKeyPresses: [event('Special', NaN, 'System')] }], keyset, timer, 'SPREADSHEET_ALL',
+    )).toThrow('invalid event timestamp');
+  });
+
+  it('scores all session events for Total and restricts numbered and custom timers to their periods', () => {
+    const start = new Date(baseSession.SessionStart).getTime();
+    const event = (name: string, seconds: number, type: KeyManageType['KeyType'], schedule: KeyTiming): KeyManageType => ({
+      KeyName: name,
+      KeyCode: 1,
+      KeyDescription: name,
+      KeyType: type,
+      KeyScheduleRecording: schedule,
+      TimePressed: new Date(start + seconds * 1000),
+      TimeIntoSession: seconds,
+    });
+    const keyset: KeySet = {
+      ...fullKeyset,
+      SpecialDurationKeys: [{ KeyName: 'Custom', KeyDescription: 'Custom', KeyCode: 3 }],
+    };
+    const session: SavedSessionResult = {
+      ...baseSession,
+      Keyset: keyset,
+      SessionEnd: new Date(start + 120_000).toISOString(),
+      TimerMain: 120,
+      TimerOne: 30,
+      TimerTwo: 30,
+      TimerThree: 30,
+      SystemKeyPresses: [
+        event('Primary', 0, 'System', 'Primary'), event('Primary', 30, 'System', 'Primary'),
+        event('Secondary', 30, 'System', 'Secondary'), event('Secondary', 60, 'System', 'Secondary'),
+        event('Tertiary', 60, 'System', 'Tertiary'), event('Tertiary', 90, 'System', 'Tertiary'),
+        event('Custom', 90, 'System', 'Special'), event('Custom', 120, 'System', 'Special'),
+      ],
+      FrequencyKeyPresses: [10, 40, 70, 100].map((time) => event('Aggression', time, 'Frequency', 'Primary')),
+      DurationKeyPresses: [20, 110, 115].map((time) => event('SIB', time, 'Duration', 'Primary')),
+    };
+
+    const [total] = processMultipleSessionDataWithKeys([session], keyset, 'Total', 'CHART_ALL');
+    expect(total.timerDuration).toBe(2);
+    expect(total.frequencyKeys[0]).toMatchObject({ rawValue: 4, rate: 2 });
+    expect(total.derivedKeys[0]).toMatchObject({ rawValue: 4, rate: 2 });
+    expect(total.durationKeys[0]).toMatchObject({ rawValue: 95, bouts: 2 });
+    expect(total.durationKeys[0].percentage).toBeCloseTo(95 / 120 * 100);
+    expect(prepareRateDataUniversal([total]).preparedData[0]['Physical Aggression']).toBe(2);
+    expect(prepareProportionDataUniversal([total]).preparedData[0]['Self-Injurious Behavior'])
+      .toBeCloseTo(95 / 120 * 100);
+
+    const [summary] = processMultipleSessionDataWithKeys([session], keyset, 'Total', 'SPREADSHEET_ALL');
+    expect(summary.frequencyKeys[0]).toMatchObject({ rawValue: 4, rate: 2 });
+    expect(summary.durationKeys[0]).toMatchObject({ rawValue: 95, bouts: 2 });
+    expect(summary.durationKeys[0].percentage).toBeCloseTo(95 / 120 * 100);
+
+    const cases = [
+      ['Timer1', 10],
+      ['Timer2', 30],
+      ['Timer3', 30],
+      [{ type: 'Special', keyName: 'Custom' }, 25],
+    ] as const;
+    for (const [timer, duration] of cases) {
+      const [scored] = processMultipleSessionDataWithKeys([session], keyset, timer, 'CHART_ALL');
+      expect(scored.frequencyKeys[0].rawValue).toBe(1);
+      expect(scored.durationKeys[0].rawValue).toBe(duration);
+      expect(scored.timerDuration).toBe(0.5);
+    }
+
+    const [withoutNumberedTimers] = processMultipleSessionDataWithKeys(
+      [{ ...session, SystemKeyPresses: session.SystemKeyPresses.slice(-2) }], keyset, 'Total', 'CHART_ALL',
+    );
+    expect(withoutNumberedTimers.frequencyKeys[0].rawValue).toBe(4);
+    expect(withoutNumberedTimers.durationKeys[0].rawValue).toBe(95);
+  });
+
   it('returns empty array when given no sessions', () => {
     const results = processMultipleSessionDataWithKeys([], fullKeyset, 'Total');
     expect(results).toHaveLength(0);
@@ -184,6 +350,18 @@ describe('processMultipleSessionDataWithKeys', () => {
     expect(results).toHaveLength(2);
     expect(results[0].session).toBe(1);
     expect(results[1].session).toBe(2);
+  });
+
+  it('preserves comments by input session for spreadsheets, including duplicate session numbers', () => {
+    const sessions = [
+      { ...baseSession, Comments: 'First note' },
+      { ...baseSession, Comments: 'Second note' },
+      baseSession,
+    ];
+    const results = processMultipleSessionDataWithKeys(sessions, emptyKeyset, 'Total', 'SPREADSHEET_ALL');
+    expect(results.map((result) => result.comments)).toEqual(['First note', 'Second note', '']);
+    const charts = processMultipleSessionDataWithKeys(sessions, emptyKeyset, 'Total', 'CHART_ALL');
+    expect(charts.every((result) => !('comments' in result))).toBe(true);
   });
 
   it('maps session metadata correctly', () => {

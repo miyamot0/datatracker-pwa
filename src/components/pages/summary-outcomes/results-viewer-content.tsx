@@ -39,13 +39,11 @@ export default function ResultsViewerContent({
 }: Props) {
   const [role, setRole] = useState<DataCollectorRolesType>('Primary');
   const [schedule, setSchedule] = useState<ScheduleMappingOptionsType | { value: string; label: string }>(TimerMapping);
+  const scoringOptions = filteredSessionScoringOptions(Settings, Keyset, false, true, true);
 
   const filteredResults = Results.sort((a, b) => a.SessionSettings.Session - b.SessionSettings.Session).filter(
     (result) => result.SessionSettings.Role === role,
   );
-
-  // TODO: Potentially support later, but problematic for now
-  const showDuration = ScheduleMappingOptions.find((option) => option.value === schedule.value) ? true : false;
 
   return (
     <div className="flex flex-col w-full gap-4">
@@ -82,9 +80,7 @@ export default function ResultsViewerContent({
                 setSchedule(selectedOptionFixed);
               }
 
-              const specialKeyOption = filteredSessionScoringOptions(Settings, Keyset, false, true).find(
-                (option) => option.value === value,
-              );
+              const specialKeyOption = scoringOptions.find((option) => option.value === value);
 
               if (specialKeyOption) {
                 // Note: A special key option
@@ -100,7 +96,7 @@ export default function ResultsViewerContent({
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
-                {filteredSessionScoringOptions(Settings, Keyset, false, true).map((option) => (
+                {scoringOptions.map((option) => (
                   <SelectItem key={option.value} value={option.value.toString()}>
                     {option.label}
                   </SelectItem>
@@ -121,7 +117,7 @@ export default function ResultsViewerContent({
           Evaluation={Evaluation}
         />
       )}
-      {showDuration && Keyset.DurationKeys.length > 0 && (
+      {(Keyset.DurationKeys.length > 0 || Keyset.ScorableDurationKeys.length > 0) && (
         <ViewDurationResults
           SessionTimer={schedule.value}
           Results={filteredResults}

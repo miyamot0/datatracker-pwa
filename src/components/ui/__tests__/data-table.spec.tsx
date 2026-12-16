@@ -4,6 +4,7 @@ import { describe, it, expect } from 'vitest';
 
 import '@/styles/globals.css';
 import { DataTable } from '../data-table';
+import { Card } from '../card';
 
 describe('DataTable', () => {
   const headings = ['Label', 'Count', 'Rate'];
@@ -54,6 +55,38 @@ describe('DataTable', () => {
     const firstCell = page.getByRole('cell', { name: 'Alpha' });
     await expect.element(firstHeading).toHaveClass('sticky');
     await expect.element(firstCell).toHaveClass('sticky');
+  });
+
+  it('keeps the sticky header and cells opaque with the card background in both themes, including on hover', async () => {
+    const { container } = await render(
+      <Card style={{ width: 180 }}>
+        <DataTable
+          headings={['Session', 'A very long heading to make this table scroll horizontally']}
+          rows={[['Alpha', '3']]}
+        />
+      </Card>,
+    );
+    const card = container.querySelector('div')!;
+    const heading = container.querySelector('th')!;
+    const cell = container.querySelector('td')!;
+    const scroller = container.querySelector('table')!.parentElement!;
+    const root = document.documentElement;
+    const wasDark = root.classList.contains('dark');
+    try {
+      scroller.scrollLeft = 100;
+      expect(scroller.scrollLeft).toBeGreaterThan(0);
+      for (const dark of [false, true]) {
+        root.classList.toggle('dark', dark);
+        const cardBackground = getComputedStyle(card).backgroundColor;
+        expect(cardBackground).toBe(dark ? 'rgb(77, 77, 77)' : 'rgb(255, 255, 255)');
+        expect(getComputedStyle(heading).backgroundColor).toBe(cardBackground);
+        expect(getComputedStyle(cell).backgroundColor).toBe(cardBackground);
+        await page.getByRole('cell', { name: 'Alpha' }).hover();
+        expect(getComputedStyle(cell).backgroundColor).toBe(cardBackground);
+      }
+    } finally {
+      root.classList.toggle('dark', wasDark);
+    }
   });
 
   it('does not hard-code inverted text colors, so cells follow the theme', async () => {

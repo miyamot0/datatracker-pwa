@@ -9,7 +9,7 @@ type DurationSummationOptions = {
 };
 
 /**
- * Helper function to sum active duration from a series of toggle events (e.g., key presses that toggle a state on/off).
+ * Summarizes active duration and continuous bouts from toggle events.
  *
  * @param eventTimesMs - An array of timestamps (in milliseconds) when the toggle events occurred.
  * @param sessionStartMs - The timestamp (in milliseconds) representing the start of the session.
@@ -17,7 +17,7 @@ type DurationSummationOptions = {
  * @param options - Optional configuration for how to handle edge cases, such as whether the key starts in an active state at the beginning of the session.
  * @returns
  */
-function sumDurationFromToggleEvents(
+function summarizeDurationFromToggleEvents(
   eventTimesMs: number[],
   sessionStartMs: number,
   sessionEndMs: number,
@@ -28,6 +28,8 @@ function sumDurationFromToggleEvents(
   let isActive = options?.startsActive ?? false;
   let cursor = sessionStartMs;
   let totalDurationSeconds = 0;
+  let bouts = 0;
+  let lastActiveEnd: number | undefined;
 
   for (const eventTime of sortedEventTimes) {
     if (eventTime < sessionStartMs) {
@@ -40,6 +42,8 @@ function sumDurationFromToggleEvents(
 
     if (isActive && eventTime > cursor) {
       totalDurationSeconds += (eventTime - cursor) / 1000;
+      if (lastActiveEnd !== cursor) bouts++;
+      lastActiveEnd = eventTime;
     }
 
     isActive = !isActive;
@@ -48,9 +52,73 @@ function sumDurationFromToggleEvents(
 
   if (isActive && sessionEndMs > cursor) {
     totalDurationSeconds += (sessionEndMs - cursor) / 1000;
+    if (lastActiveEnd !== cursor) bouts++;
   }
 
-  return totalDurationSeconds;
+  return { duration: totalDurationSeconds, bouts };
+}
+
+function sumDurationFromToggleEvents(
+  eventTimesMs: number[],
+  sessionStartMs: number,
+  sessionEndMs: number,
+  options?: DurationSummationOptions,
+) {
+  return summarizeDurationFromToggleEvents(eventTimesMs, sessionStartMs, sessionEndMs, options).duration;
+}
+
+function getSessionBounds(result: SavedSessionResult): [number, number] {
+  const start = new Date(result.SessionStart).getTime();
+  const end = new Date(result.SessionEnd).getTime();
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) {
+    throw new Error('Cannot score session: invalid session start or end.');
+  }
+  return [start, end];
+}
+
+function getEventTime(time: unknown): number {
+  if (!(time instanceof Date) && typeof time !== 'string' && typeof time !== 'number') {
+    throw new Error('Cannot score session: invalid event timestamp.');
+  }
+  const timestamp = new Date(time).getTime();
+  if (!Number.isFinite(timestamp)) {
+    throw new Error('Cannot score session: invalid event timestamp.');
+  }
+  return timestamp;
+}
+
+/** Counts a key's events over the whole recorded session, independently of timer switches. */
+export function countSessionFrequencyKey(result: SavedSessionResult, keyName: string): number {
+  const events = result.FrequencyKeyPresses.filter((event) => event.KeyName === keyName);
+  if (events.length === 0) return 0;
+  const [start, end] = getSessionBounds(result);
+  return events.filter((event) => {
+    const time = getEventTime(event.TimePressed);
+    return time >= start && time <= end;
+  }).length;
+}
+
+/** Measures whole-session active time and bouts without splitting bouts at timer switches. */
+export function summarizeSessionDurationKey(result: SavedSessionResult, keyName: string) {
+  const events = result.DurationKeyPresses.filter((event) => event.KeyName === keyName);
+  if (events.length === 0) return { Value: 0, Bouts: 0 };
+  const [start, end] = getSessionBounds(result);
+  const times = events.map((event) => getEventTime(event.TimePressed)).sort((a, b) => a - b);
+  let active = false;
+  let cursor = start;
+  let bouts = 0;
+  for (const time of times) {
+    if (time < start) {
+      active = !active;
+      continue;
+    }
+    if (time > end) break;
+    if (active && time > cursor) bouts++;
+    active = !active;
+    cursor = time;
+  }
+  if (active && end > cursor) bouts++;
+  return { Value: sumDurationFromToggleEvents(times, start, end), Bouts: bouts };
 }
 
 /**
@@ -150,7 +218,7 @@ export function walkSessionDurationKeyStateAware(
   }
 
   const sortedScheduleTimes = relevantScheduleChanges
-    .map((k) => new Date(k.TimePressed).getTime())
+    .map((k) => Strategy?.special ? getEventTime(k.TimePressed) : new Date(k.TimePressed).getTime())
     .sort((a, b) => a - b);
 
   const sessionEndMs = new Date(SessionSettings.SessionEnd).getTime();
@@ -178,15 +246,42 @@ export function walkSessionDurationKeyStateAware(
 
   // Get relevant durations and calculate total active time within schedule intervals
   const relevantKeyTimes = DurationKeyPresses.filter((k) => k.KeyName === Key.KeyName)
-    .map((k) => new Date(k.TimePressed).getTime())
+    .map((k) => Strategy?.special && relevantScheduleChanges.length > 0
+      ? getEventTime(k.TimePressed)
+      : new Date(k.TimePressed).getTime())
     .sort((a, b) => a - b);
 
-  const bouts = Math.ceil(relevantKeyTimes.length / 2);
+  let bouts = Math.ceil(relevantKeyTimes.length / 2);
 
   let workingDurationSeconds = 0;
 
-  for (const [intervalStart, intervalEnd] of scheduleIntervals) {
-    workingDurationSeconds += sumDurationFromToggleEvents(relevantKeyTimes, intervalStart, intervalEnd);
+  if (Strategy?.special) {
+    const sessionStartMs = relevantScheduleChanges.length > 0
+      ? getSessionBounds(SessionSettings)[0]
+      : new Date(SessionSettings.SessionStart).getTime();
+    const mergedIntervals: Array<[number, number]> = [];
+    for (const [intervalStart, intervalEnd] of scheduleIntervals) {
+      const start = Math.max(intervalStart, sessionStartMs);
+      const end = Math.min(intervalEnd, sessionEndMs);
+      if (end <= start) continue;
+      const last = mergedIntervals.at(-1);
+      if (last && start <= last[1]) {
+        last[1] = Math.max(last[1], end);
+      } else {
+        mergedIntervals.push([start, end]);
+      }
+    }
+
+    bouts = 0;
+    for (const [start, end] of mergedIntervals) {
+      const overlap = summarizeDurationFromToggleEvents(relevantKeyTimes, start, end);
+      workingDurationSeconds += overlap.duration;
+      bouts += overlap.bouts;
+    }
+  } else {
+    for (const [intervalStart, intervalEnd] of scheduleIntervals) {
+      workingDurationSeconds += sumDurationFromToggleEvents(relevantKeyTimes, intervalStart, intervalEnd);
+    }
   }
 
   return {

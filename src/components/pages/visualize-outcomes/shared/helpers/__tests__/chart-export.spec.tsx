@@ -96,6 +96,17 @@ describe('buildChartSvg', () => {
     const nested = Array.from(doc.querySelectorAll('svg')).filter((node) => node !== (doc as Element));
     expect(nested.length).toBe(2);
   });
+
+  it('exports unnamed dashed aim line legend glyphs', () => {
+    root.querySelector('.recharts-default-legend')!.insertAdjacentHTML(
+      'beforeend',
+      '<li class="recharts-legend-item"><svg width="16" height="16" viewBox="0 0 32 32"><line x1="0" x2="32" y1="16" y2="16" stroke="#ff0000" stroke-dasharray="2 3"/></svg><span class="recharts-legend-item-text"></span></li>',
+    );
+    const doc = parseSvg(buildChartSvg(root)!.svg);
+    const line = doc.querySelector('line');
+    expect(line?.getAttribute('stroke')).toBe('#ff0000');
+    expect(line?.getAttribute('stroke-dasharray')).toBe('2 3');
+  });
 });
 
 describe('svgToPngDataUrl', () => {

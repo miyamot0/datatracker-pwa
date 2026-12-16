@@ -28,6 +28,7 @@ const MockSessionRecorderCore = vi.hoisted(() => {
     switchToSpecialKey = vi.fn(() => [{ KeyName: 'SpecialSwitch', KeyType: 'System' }]);
     processKey = vi.fn(() => ({ key: { KeyName: 'A' }, totalKeys: 1 }));
     deleteLastKey = vi.fn(() => ({ deletedKey: { KeyName: 'A' }, totalKeys: 0 }));
+    takeReplayedAutomaticEnd = vi.fn(() => false);
     endSession = vi.fn(() => ({
       reason: 'Completed',
       keysPressed: [],
@@ -193,7 +194,7 @@ describe('SessionRecorderWorker', () => {
       const event = new MessageEvent('message', { data: message });
 
       mockSelf.onmessage?.(event);
-      expect(core().switchTimer).toHaveBeenCalledWith('Secondary');
+      expect(core().switchTimer).toHaveBeenCalledWith('Secondary', undefined);
       expect(mockPostMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'SYSTEM_EVENT' }));
     });
 
@@ -206,7 +207,7 @@ describe('SessionRecorderWorker', () => {
       const event = new MessageEvent('message', { data: message });
 
       mockSelf.onmessage?.(event);
-      expect(core().switchToSpecialKey).toHaveBeenCalledWith('Duration1');
+      expect(core().switchToSpecialKey).toHaveBeenCalledWith('Duration1', undefined);
       expect(mockPostMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'SYSTEM_EVENT' }));
     });
 
@@ -219,7 +220,7 @@ describe('SessionRecorderWorker', () => {
       const event = new MessageEvent('message', { data: message });
 
       mockSelf.onmessage?.(event);
-      expect(core().processKey).toHaveBeenCalledWith('A', 65);
+      expect(core().processKey).toHaveBeenCalledWith('A', 65, undefined);
       expect(mockPostMessage).toHaveBeenCalledWith({
         type: 'KEY_PROCESSED',
         payload: { key: { KeyName: 'A' }, totalKeys: 1 },
