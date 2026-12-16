@@ -66,7 +66,8 @@ const basePlugins: PluginOption[] = [
     policy: {
       'default-src': [...cspOrigins],
       'script-src': [...cspOrigins],
-      'script-src-elem': isDesktopPilot ? cspOrigins : [...cspOrigins, "'strict-dynamic'"],
+      // Newer Chromium versions block static module dependencies under strict-dynamic.
+      'script-src-elem': [...cspOrigins],
       'script-src-attr': ["'none'"],
       'style-src': [...cspOrigins, "'unsafe-hashes'"],
       'style-src-elem': [...cspOrigins, "'unsafe-inline'"],
