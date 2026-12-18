@@ -1,6 +1,6 @@
 import { DataTableColumnHeader } from '@/components/ui/data-table-column-header';
 import { ApplicationSettingsTypes } from '@/types/settings/application-settings';
-import { ColumnDef } from '@tanstack/react-table';
+import type { ColumnDef } from '@/components/ui/data-table-features';
 import ClientRowActions from './client-row-actions';
 
 export type ClientTableRow = {

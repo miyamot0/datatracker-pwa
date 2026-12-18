@@ -1,7 +1,7 @@
 import { render } from 'vitest-browser-react';
 import { page } from 'vitest/browser';
 import { describe, it, expect, vi } from 'vitest';
-import type { ColumnDef } from '@tanstack/react-table';
+import type { ColumnDef } from '../data-table-features';
 
 import '@/styles/globals.css';
 import { DataTable } from '../data-table-common';
@@ -47,6 +47,19 @@ describe('DataTable selection and actions', () => {
     await page.getByRole('button', { name: 'Delete' }).click();
 
     expect(callback).toHaveBeenCalledWith([rows[0]]);
+  });
+
+  it('updates the select-all checkbox for partial and complete selections', async () => {
+    await render(<DataTable columns={simpleColumns} data={rows} settings={settings(true)} callback={vi.fn()} />);
+
+    const selectAll = page.getByRole('checkbox', { name: 'Select all' }).last();
+    const rowCheckboxes = page.getByRole('checkbox', { name: 'Select row' });
+    await rowCheckboxes.first().click();
+    await expect.element(selectAll).toHaveAttribute('aria-checked', 'mixed');
+    await rowCheckboxes.last().click();
+    await expect.element(selectAll).toHaveAttribute('aria-checked', 'true');
+    await rowCheckboxes.first().click();
+    await expect.element(selectAll).toHaveAttribute('aria-checked', 'mixed');
   });
 
   it('does not call the callback when the action button is pressed with nothing selected', async () => {
@@ -131,6 +144,33 @@ describe('DataTable selection and actions', () => {
     await page.getByPlaceholder('Filter by name').fill('Beta');
     await expect.element(page.getByRole('cell', { name: 'Beta' })).toBeVisible();
     expect(page.getByRole('cell', { name: 'Alpha' }).elements()).toHaveLength(0);
+  });
+
+  it('updates filtered rows when the data prop changes', async () => {
+    const view = await render(
+      <DataTable columns={simpleColumns} data={rows} settings={settings(false)} filterCol="name" />,
+    );
+
+    await page.getByPlaceholder('Filter by name').fill('Beta');
+    await view.rerender(
+      <DataTable columns={simpleColumns} data={[{ name: 'Beta updated', count: 8 }]} settings={settings(false)} filterCol="name" />,
+    );
+    await expect.element(page.getByRole('cell', { name: 'Beta updated' })).toBeVisible();
+    expect(page.getByRole('cell', { name: 'Alpha' }).elements()).toHaveLength(0);
+  });
+
+  it('selects only the current page and preserves the selection across pages', async () => {
+    const manyRows = Array.from({ length: 12 }, (_, index) => ({ name: `Item ${index + 1}`, count: index + 1 }));
+    const callback = vi.fn();
+    await render(<DataTable columns={simpleColumns} data={manyRows} settings={settings(true)} callback={callback} />);
+
+    await page.getByRole('button', { name: 'Go to next page' }).click();
+    await expect.element(page.getByText('Page 2 of 2')).toBeVisible();
+    await page.getByRole('checkbox', { name: 'Select all' }).last().click();
+    await page.getByRole('button', { name: 'Go to previous page' }).click();
+    await expect.element(page.getByText('2 of 12 row(s) selected.')).toBeVisible();
+    await page.getByRole('button', { name: 'Delete' }).click();
+    expect(callback).toHaveBeenCalledWith(manyRows.slice(10));
   });
 
   it('toggles columns from the edit-columns menu when limitCols is set', async () => {

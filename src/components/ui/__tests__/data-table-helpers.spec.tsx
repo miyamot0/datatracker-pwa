@@ -1,16 +1,10 @@
 import { render } from 'vitest-browser-react';
 import { page } from 'vitest/browser';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { useState, type ReactNode } from 'react';
-import {
-  ColumnDef,
-  getCoreRowModel,
-  getPaginationRowModel,
-  getSortedRowModel,
-  SortingState,
-  Table,
-  useReactTable,
-} from '@tanstack/react-table';
+import { SortingState, useTable } from '@tanstack/react-table';
+import { dataTableFeatures } from '../data-table-features';
+import type { ColumnDef, Table } from '../data-table-features';
 
 import '@/styles/globals.css';
 import { DataTablePagination } from '../data-table-pagination';
@@ -27,14 +21,12 @@ const columns: ColumnDef<Row, unknown>[] = [
 
 function Harness({ data, cols = columns, children }: { data: Row[]; cols?: ColumnDef<Row, unknown>[]; children: (table: Table<Row>) => ReactNode }) {
   const [sorting, setSorting] = useState<SortingState>([]);
-  const table = useReactTable({
+  const table = useTable({
+    features: dataTableFeatures,
     data,
     columns: cols,
     state: { sorting },
     onSortingChange: setSorting,
-    getCoreRowModel: getCoreRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
-    getSortedRowModel: getSortedRowModel(),
   });
   return <>{children(table)}</>;
 }

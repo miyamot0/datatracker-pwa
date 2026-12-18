@@ -15,7 +15,7 @@ import ToolTipWrapper from '@/components/ui/tooltip-wrapper';
 import { mutationEvaluations } from '@/queries/evaluations/mutate-evaluations';
 import { useMutation } from '@tanstack/react-query';
 import { Link, useRouter, useRouterState } from '@tanstack/react-router';
-import { ColumnDef, Row } from '@tanstack/react-table';
+import type { ColumnDef, Row } from '@/components/ui/data-table-features';
 import {
   ChartColumnIcon,
   ChevronDown,

@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { DatabaseIcon, FolderInput, FolderPlus } from 'lucide-react';
 import { DataTableColumnHeader } from '@/components/ui/data-table-column-header';
-import { ColumnDef } from '@tanstack/react-table';
+import type { ColumnDef } from '@/components/ui/data-table-features';
 import { toast } from 'sonner';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { mutationGroups } from '@/queries/groups/mutate-groups';

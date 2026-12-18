@@ -3,7 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { cn } from '@/lib/utils';
 import { Edit2Icon, SearchIcon } from 'lucide-react';
 import BackButton from '@/components/ui/back-button';
-import { ColumnDef } from '@tanstack/react-table';
+import type { ColumnDef } from '@/components/ui/data-table-features';
 import { DataTableColumnHeader } from '@/components/ui/data-table-column-header';
 import { DataTable } from '@/components/ui/data-table-common';
 import { ModifiedSessionResult } from '@/types/storage';

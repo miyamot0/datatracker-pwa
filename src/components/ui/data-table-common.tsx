@@ -2,28 +2,24 @@ import { DataTablePagination } from '@/components/ui/data-table-pagination';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
-  ColumnDef,
   ColumnFiltersState,
-  flexRender,
-  getCoreRowModel,
-  getFilteredRowModel,
-  getPaginationRowModel,
-  getSortedRowModel,
+  RowData,
   SortingState,
-  useReactTable,
-  VisibilityState,
+  useTable,
+  ColumnVisibilityState,
 } from '@tanstack/react-table';
-import React, { ReactNode, useState } from 'react';
+import React, { ReactNode, useMemo, useState } from 'react';
 import { Checkbox } from './checkbox';
-import type { Row, Table as TableData } from '@tanstack/react-table';
+import { dataTableFeatures } from './data-table-features';
+import type { ColumnDef } from './data-table-features';
 import { Button } from './button';
 import { ChevronDown, Delete } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ApplicationSettingsTypes } from '@/types/settings/application-settings';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from './dropdown-menu';
 
-interface DataTableProps<TData, TValue> {
-  columns: ColumnDef<TData, TValue>[];
+interface DataTableProps<TData extends RowData> {
+  columns: ColumnDef<TData>[];
   data: TData[];
   filterCol?: string;
   optionalButtons?: React.ReactNode;
@@ -37,7 +33,7 @@ interface DataTableProps<TData, TValue> {
   limitCols?: boolean;
 }
 
-export function DataTable<TData, TValue>({
+export function DataTable<TData extends RowData>({
   columns,
   data,
   filterCol,
@@ -50,17 +46,17 @@ export function DataTable<TData, TValue>({
   hiddenCols = {},
   customCheckboxButton2,
   callback2,
-}: DataTableProps<TData, TValue>) {
+}: DataTableProps<TData>) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
-  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>(hiddenCols);
+  const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>(hiddenCols);
 
-  const pre_columns =
-    ((callback || callback2) && settings.EnableFileDeletion) || forceShowCheckbox
+  const pre_columns = useMemo<ColumnDef<TData>[]>(
+    () => ((callback || callback2) && settings.EnableFileDeletion) || forceShowCheckbox
       ? [
           {
             id: 'select',
-            header: ({ table }: { table: TableData<TData> }) => (
+            header: ({ table }) => (
               <Checkbox
                 checked={table.getIsAllPageRowsSelected() || (table.getIsSomePageRowsSelected() && 'indeterminate')}
                 onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
@@ -68,7 +64,7 @@ export function DataTable<TData, TValue>({
                 role="checkbox"
               />
             ),
-            cell: ({ row }: { row: Row<TData> }) => (
+            cell: ({ row }) => (
               <Checkbox
                 checked={row.getIsSelected()}
                 onCheckedChange={(value) => row.toggleSelected(!!value)}
@@ -84,19 +80,18 @@ export function DataTable<TData, TValue>({
           },
           ...columns,
         ]
-      : columns;
+      : columns,
+    [callback, callback2, columns, forceShowCheckbox, settings.EnableFileDeletion],
+  );
 
   const final_columns = pre_columns;
 
-  const table = useReactTable({
+  const table = useTable({
+    features: dataTableFeatures,
     data,
     columns: final_columns,
-    getCoreRowModel: getCoreRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
     onSortingChange: setSorting,
-    getSortedRowModel: getSortedRowModel(),
     onColumnFiltersChange: setColumnFilters,
-    getFilteredRowModel: getFilteredRowModel(),
     onColumnVisibilityChange: setColumnVisibility,
     state: {
       sorting,
@@ -238,7 +233,7 @@ export function DataTable<TData, TValue>({
                     }}
                     role="checkbox"
                   >
-                    {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
+                    {header.isPlaceholder ? null : <table.FlexRender header={header} />}
                   </TableHead>
                 );
               })}
@@ -251,7 +246,7 @@ export function DataTable<TData, TValue>({
               <TableRow key={row.id} data-state={row.getIsSelected() && 'selected'} className="hover:bg-muted/50">
                 {row.getVisibleCells().map((cell) => (
                   <TableCell key={cell.id} style={{ width: `${cell.column.getSize()}px` }}>
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    <table.FlexRender cell={cell} />
                   </TableCell>
                 ))}
               </TableRow>

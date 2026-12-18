@@ -1,7 +1,8 @@
 'use client';
 
 import { DropdownMenuTrigger } from '@radix-ui/react-dropdown-menu';
-import { Table } from '@tanstack/react-table';
+import type { RowData } from '@tanstack/react-table';
+import type { Table } from './data-table-features';
 import { ListFilter } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -21,7 +22,7 @@ const TYPE_OPTIONS: { value: string; label: string }[] = [
   { value: 'figure_styles', label: 'Figure Styles' },
 ];
 
-interface DataTableTypeFilterProps<TData> {
+interface DataTableTypeFilterProps<TData extends RowData> {
   table: Table<TData>;
   columnId?: string;
 }
@@ -29,7 +30,7 @@ interface DataTableTypeFilterProps<TData> {
 /**
  * Dropdown that filters a table to a single file type using the given column's filter value.
  */
-export function DataTableTypeFilter<TData>({ table, columnId = 'type' }: DataTableTypeFilterProps<TData>) {
+export function DataTableTypeFilter<TData extends RowData>({ table, columnId = 'type' }: DataTableTypeFilterProps<TData>) {
   const column = table.getColumn(columnId);
   const current = (column?.getFilterValue() as string | undefined) ?? '';
   const activeLabel = TYPE_OPTIONS.find((option) => option.value === current)?.label;

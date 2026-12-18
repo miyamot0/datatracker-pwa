@@ -3,17 +3,13 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 import {
-  ColumnDef,
   ColumnFiltersState,
-  flexRender,
-  getCoreRowModel,
-  getFilteredRowModel,
-  getPaginationRowModel,
-  getSortedRowModel,
   SortingState,
-  useReactTable,
-  VisibilityState,
+  useTable,
+  ColumnVisibilityState,
 } from '@tanstack/react-table';
+import { dataTableFeatures } from './data-table-features';
+import type { ColumnDef } from './data-table-features';
 import { useState } from 'react';
 import { Button } from './button';
 import { RefreshCcw, X } from 'lucide-react';
@@ -22,21 +18,21 @@ import { DataTableViewOptions } from './data-table-column-visibility';
 import { DataTableTypeFilter } from './data-table-type-filter';
 import { SyncEntryTableRow } from '@/types/sync';
 
-interface DataTableProps<TData, TValue> {
-  columns: ColumnDef<TData, TValue>[];
-  data: TData[];
+interface DataTableProps {
+  columns: ColumnDef<SyncEntryTableRow>[];
+  data: SyncEntryTableRow[];
   optionalButtons?: React.ReactNode;
   callback: (row: SyncEntryTableRow[]) => void;
   direction: 'Local' | 'Remote';
 }
 
-export function ReliabilityDataTable<TData, TValue>({
+export function ReliabilityDataTable({
   columns,
   data,
   optionalButtons,
   callback,
   direction,
-}: DataTableProps<TData, TValue>) {
+}: DataTableProps) {
   const FILTER_COLS = ['group', 'individual', 'evaluation', 'condition', 'type'] as const;
   type FilterCol = (typeof FILTER_COLS)[number];
 
@@ -52,20 +48,17 @@ export function ReliabilityDataTable<TData, TValue>({
 
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
-  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({
+  const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>({
     condition: false,
   });
   const [rowSelection, setRowSelection] = useState({});
 
-  const table = useReactTable({
+  const table = useTable({
+    features: dataTableFeatures,
     data,
     columns,
-    getCoreRowModel: getCoreRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
     onSortingChange: setSorting,
-    getSortedRowModel: getSortedRowModel(),
     onColumnFiltersChange: setColumnFilters,
-    getFilteredRowModel: getFilteredRowModel(),
     onColumnVisibilityChange: setColumnVisibility,
     onRowSelectionChange: setRowSelection,
     state: {
@@ -126,7 +119,7 @@ export function ReliabilityDataTable<TData, TValue>({
               onClick={() => {
                 const selectedRows = table
                   .getFilteredSelectedRowModel()
-                  .rows.map((row) => row.original) as SyncEntryTableRow[];
+                  .rows.map((row) => row.original);
                 callback(selectedRows);
 
                 setRowSelection({});
@@ -156,7 +149,7 @@ export function ReliabilityDataTable<TData, TValue>({
                       'whitespace-nowrap': index < arr.length - 1,
                     })}
                   >
-                    {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
+                    {header.isPlaceholder ? null : <table.FlexRender header={header} />}
                   </TableHead>
                 );
               })}
@@ -184,7 +177,7 @@ export function ReliabilityDataTable<TData, TValue>({
                         : undefined
                     }
                   >
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    <table.FlexRender cell={cell} />
                   </TableCell>
                 ))}
               </TableRow>

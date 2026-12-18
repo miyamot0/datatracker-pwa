@@ -8,7 +8,7 @@ import { EvaluationRecord } from '@/queries/keysets/types/evaluation-record';
 import { ApplicationSettingsTypes } from '@/types/settings/application-settings';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter, useRouterState } from '@tanstack/react-router';
-import { ColumnDef } from '@tanstack/react-table';
+import type { ColumnDef } from '@/components/ui/data-table-features';
 import { ImportIcon } from 'lucide-react';
 import { toast } from 'sonner';
 
