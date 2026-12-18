@@ -2,10 +2,13 @@
   "cSpell.words": [
     "datatracker",
     "dtos",
+    "fflate",
     "geolocation",
     "Hagopian",
     "Interobserver",
     "lucide",
+    "msix",
+    "msvc",
     "nosniff",
     "partialling",
     "RPMA",
@@ -15,7 +18,8 @@
     "smallnstats",
     "subpanels",
     "wakelock",
-    "wakelocks"
+    "wakelocks",
+    "winappcli"
   ],
   "js/ts.experimental.useTsgo": true
 }
