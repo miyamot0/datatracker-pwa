@@ -1,4 +1,5 @@
-import { GithubIcon, HomeIcon, TwitterIcon } from 'lucide-react';
+import { HomeIcon } from 'lucide-react';
+import { siGithub, siX } from 'simple-icons';
 import { Button } from '@/components/ui/button';
 import { Link } from '@tanstack/react-router';
 
@@ -51,7 +52,9 @@ export default function LayoutFooter() {
             variant={'outline'}
             className="shadow-xl text-primary h-10 w-10 p-0 m-0"
           >
-            <TwitterIcon className="h-4 w-4" />
+            <svg aria-hidden="true" className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
+              <path d={siX.path} />
+            </svg>
           </Button>
         </a>
 
@@ -62,7 +65,9 @@ export default function LayoutFooter() {
             variant={'outline'}
             className="shadow-xl text-primary h-10 w-10 p-0 m-0"
           >
-            <GithubIcon className="h-4 w-4" />
+            <svg aria-hidden="true" className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
+              <path d={siGithub.path} />
+            </svg>
           </Button>
         </a>
 

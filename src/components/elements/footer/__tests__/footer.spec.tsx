@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { siGithub, siX } from 'simple-icons';
 import LayoutFooter from '../footer';
 
 vi.mock('@tanstack/react-router', () => ({
@@ -58,6 +59,14 @@ describe('LayoutFooter', () => {
       const link = screen.getByRole('link', { name: 'Link to GitHub website' });
       expect(link.getAttribute('href')).toBe('https://github.com/miyamot0');
       expect(link.getAttribute('target')).toBe('_blank');
+    });
+
+    it('hides the decorative social icons from assistive technology', () => {
+      for (const [name, icon] of [['Link to Twitter/X page', siX], ['Link to GitHub website', siGithub]] as const) {
+        const svg = screen.getByRole('link', { name }).querySelector('svg');
+        expect(svg?.getAttribute('aria-hidden')).toBe('true');
+        expect(svg?.querySelector('path')?.getAttribute('d')).toBe(icon.path);
+      }
     });
 
     it('renders the SmallNStats button with correct link', () => {
